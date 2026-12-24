@@ -1,0 +1,3143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWARM! - Classroom Reading & Listening Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka & Nunito -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Firebase v10 CDN Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <!-- QR Code Generator CDN (with graceful api.qrserver.com fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --font-display: 'Fredoka', 'Nunito', sans-serif;
+      --font-body: 'Nunito', sans-serif;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+    input, textarea, select { user-select: text; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-body);
+      color: #1e293b;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-display { font-family: var(--font-display); }
+
+    /* Background Themes */
+    .sky-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+      background: linear-gradient(180deg, #56ccf2 0%, #bceaff 62%, #d8f5d2 88%, #8bd46e 100%);
+      transition: background 0.4s ease;
+    }
+    body.theme-garden .sky-bg { background: linear-gradient(180deg, #56ccf2 0%, #bceaff 62%, #d8f5d2 88%, #8bd46e 100%); }
+    body.theme-sky .sky-bg { background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #e0f2fe 100%); }
+    body.theme-ocean .sky-bg { background: linear-gradient(180deg, #0284c7 0%, #0ea5e9 45%, #0369a1 85%, #0c4a6e 100%); }
+    body.theme-space .sky-bg { background: linear-gradient(180deg, #090d16 0%, #1e1b4b 55%, #312e81 100%); }
+
+    /* High-contrast readability overrides ONLY for Ocean & Space themes */
+    body.theme-ocean,
+    body.theme-space {
+      color: #f8fafc;
+    }
+
+    /* Keep light/white cards, panels, modals, answer cards, and scoreboard crisp & readable */
+    body.theme-ocean header,
+    body.theme-space header,
+    body.theme-ocean main section.bg-white\/92,
+    body.theme-space main section.bg-white\/92,
+    body.theme-ocean main section.bg-white\/94,
+    body.theme-space main section.bg-white\/94,
+    body.theme-ocean main > div.bg-white\/92,
+    body.theme-space main > div.bg-white\/92,
+    body.theme-ocean #phaseIntro > div,
+    body.theme-space #phaseIntro > div,
+    body.theme-ocean #phaseAnswer > div,
+    body.theme-space #phaseAnswer > div,
+    body.theme-ocean #phaseVictory > div,
+    body.theme-space #phaseVictory > div,
+    body.theme-ocean .modal-backdrop > div,
+    body.theme-space .modal-backdrop > div,
+    body.theme-ocean #scoreboardFooter,
+    body.theme-space #scoreboardFooter,
+    body.theme-ocean .answer-card,
+    body.theme-space .answer-card {
+      color: #0f172a;
+    }
+
+    /* Translucent dark glass cards on Ocean/Space headers & main setup cards for crisp contrast */
+    body.theme-ocean header,
+    body.theme-ocean #scoreboardFooter {
+      background: rgba(12, 74, 110, 0.88) !important;
+      border-color: rgba(255, 255, 255, 0.25) !important;
+      color: #f8fafc !important;
+    }
+    body.theme-space header,
+    body.theme-space #scoreboardFooter {
+      background: rgba(15, 23, 42, 0.88) !important;
+      border-color: rgba(255, 255, 255, 0.22) !important;
+      color: #f8fafc !important;
+    }
+
+    /* === SPACE THEME: High-contrast light text on dark transparent setup panels === */
+    body.theme-space #screenSetup h1 {
+      color: #ffffff !important;
+    }
+    body.theme-space #screenSetup h2,
+    body.theme-space #screenSetup h3,
+    body.theme-space #screenSetup h2 span,
+    body.theme-space #screenSetup h3 span,
+    body.theme-space #screenSetup h2 strong,
+    body.theme-space #screenSetup h3 strong,
+    body.theme-space #groupCountDisplay {
+      color: #f8fafc !important;
+    }
+    body.theme-space #screenSetup > div > div > p,
+    body.theme-space #screenSetup section > p,
+    body.theme-space #screenSetup section > div > p,
+    body.theme-space #screenSetup section > div > div.text-xs,
+    body.theme-space #screenSetup section > div > div.text-xs span,
+    body.theme-space #screenSetup label {
+      color: #e2e8f0 !important;
+    }
+    body.theme-space #screenSetup section .text-slate-500,
+    body.theme-space #screenSetup section .text-slate-600 {
+      color: #cbd5e1 !important;
+    }
+    body.theme-space #setupWordCount {
+      color: #93c5fd !important;
+    }
+    body.theme-space #setupSentenceCount {
+      color: #86efac !important;
+    }
+    body.theme-space #setupPictureCount {
+      color: #fde047 !important;
+    }
+    body.theme-space #customSetsCountBadge {
+      color: #1e293b !important;
+      background-color: #e2e8f0 !important;
+    }
+    body.theme-space #screenSetup kbd {
+      color: #0f172a !important;
+      background-color: #e2e8f0 !important;
+    }
+
+    /* Keep text DARK inside white/light/yellow buttons & cards on Space theme */
+    body.theme-space #screenSetup .mode-card,
+    body.theme-space #screenSetup .mode-card div,
+    body.theme-space #screenSetup .mode-card span,
+    body.theme-space #screenSetup .group-name-input,
+    body.theme-space #screenSetup #groupsSetupList > div,
+    body.theme-space #screenSetup #mySavedSetsList .bg-slate-50,
+    body.theme-space #screenSetup #mySavedSetsList .bg-slate-50 div {
+      color: #1e293b !important;
+    }
+    body.theme-space #screenSetup .mode-card .text-slate-600 {
+      color: #475569 !important;
+    }
+    body.theme-space #screenSetup #mySavedSetsList .text-slate-500 {
+      color: #475569 !important;
+    }
+    body.theme-space #screenSetup #mySavedSetsList .text-slate-400 {
+      color: #cbd5e1 !important;
+    }
+    body.theme-space #screenSetup .btn-chunky.bg-white,
+    body.theme-space #screenSetup .btn-chunky.bg-amber-300,
+    body.theme-space #screenSetup .btn-chunky.bg-sky-100,
+    body.theme-space #screenSetup .btn-chunky.bg-emerald-100,
+    body.theme-space #screenSetup .btn-chunky.bg-purple-200,
+    body.theme-space #screenSetup .btn-chunky.bg-rose-100,
+    body.theme-space #screenSetup .btn-chunky.bg-indigo-100,
+    body.theme-space #screenSetup .btn-chunky.bg-amber-100,
+    body.theme-space #screenSetup .btn-chunky.bg-orange-100,
+    body.theme-space #screenSetup .btn-chunky.bg-teal-100,
+    body.theme-space #screenSetup .btn-chunky.bg-purple-100,
+    body.theme-space #screenSetup .btn-chunky.bg-fuchsia-100,
+    body.theme-space #screenSetup .btn-chunky.bg-lime-100 {
+      color: #1e293b !important;
+    }
+
+    /* === SPACE THEME: High-contrast light text on all in-game screens === */
+    /* Phase A: Round Intro / Target Word Screen */
+    body.theme-space #phaseIntro > div {
+      background: rgba(15, 23, 42, 0.88) !important;
+      border-color: rgba(148, 163, 184, 0.45) !important;
+      color: #f8fafc !important;
+    }
+    body.theme-space #introTargetWord {
+      color: #ffffff !important;
+      text-shadow: 0 0 24px rgba(125, 211, 252, 0.45), 0 4px 12px rgba(0, 0, 0, 0.6) !important;
+    }
+    body.theme-space #introReadingView > p,
+    body.theme-space #introListeningView > p {
+      color: #e2e8f0 !important;
+    }
+    body.theme-space #introReadingView p.text-slate-500,
+    body.theme-space #introListeningView p.text-slate-500 {
+      color: #cbd5e1 !important;
+    }
+    body.theme-space #btnPeekWord {
+      color: #cbd5e1 !important;
+    }
+    body.theme-space #peekWordDisplay {
+      background-color: #eef2ff !important;
+      color: #1e293b !important;
+    }
+
+    /* Phase C: Answer & Results Screen */
+    body.theme-space #phaseAnswer > div {
+      background: rgba(15, 23, 42, 0.9) !important;
+      border-color: rgba(148, 163, 184, 0.45) !important;
+      color: #f8fafc !important;
+    }
+    body.theme-space #phaseAnswer h2,
+    body.theme-space #phaseAnswer h3 {
+      color: #ffffff !important;
+    }
+    body.theme-space #phaseAnswer .text-slate-600,
+    body.theme-space #phaseAnswer .text-slate-700 {
+      color: #e2e8f0 !important;
+    }
+    body.theme-space #taskPromptText {
+      background-color: #e0e7ff !important;
+      color: #1e293b !important;
+    }
+    body.theme-space #listeningRevealWord {
+      background-color: #e0f2fe !important;
+      color: #0c4a6e !important;
+    }
+    body.theme-space #phaseAnswer #groupAwardPanel {
+      background: rgba(30, 41, 59, 0.85) !important;
+      border-color: rgba(148, 163, 184, 0.4) !important;
+    }
+    body.theme-space #phaseAnswer #groupAwardPanel p {
+      color: #e2e8f0 !important;
+    }
+    body.theme-space #phaseAnswer #awardPtsValue {
+      color: #86efac !important;
+    }
+    body.theme-space #answerTimerWrapper {
+      background: rgba(30, 41, 59, 0.9) !important;
+      border-color: rgba(148, 163, 184, 0.4) !important;
+    }
+    body.theme-space #answerTimerWrapper span {
+      color: #e2e8f0 !important;
+    }
+    body.theme-space #answerTimerText {
+      color: #93c5fd !important;
+    }
+    /* Keep white/pastel answer cards & buttons crisp with dark text */
+    body.theme-space #answerOptionsGrid .answer-card,
+    body.theme-space #answerOptionsGrid .answer-card p,
+    body.theme-space #groupAwardButtons button,
+    body.theme-space #groupAwardButtons button span:not(.award-check),
+    body.theme-space #phaseAnswer #btnTimerReset,
+    body.theme-space #phaseAnswer #btnRevealAnswer,
+    body.theme-space #phaseAnswer #btnReplaySwarmFromAnswer,
+    body.theme-space #phaseAnswer #btnSlowMoReview,
+    body.theme-space #phaseAnswer #btnAnswerLiveQR {
+      color: #1e293b !important;
+    }
+    body.theme-space #answerOptionsGrid #guessRevealBox {
+      background-color: #faf5ff !important;
+      color: #1e293b !important;
+    }
+    body.theme-space #answerOptionsGrid #guessRevealBox.answer-correct {
+      color: #064e3b !important;
+    }
+
+    /* Phase D: Victory / Podium Screen */
+    body.theme-space #phaseVictory > div {
+      background: rgba(15, 23, 42, 0.92) !important;
+      border-color: rgba(148, 163, 184, 0.45) !important;
+      color: #f8fafc !important;
+    }
+    body.theme-space #phaseVictory h2 {
+      color: #ffffff !important;
+    }
+    body.theme-space #winnerAnnouncement {
+      color: #6ee7b7 !important;
+    }
+    body.theme-space #victoryPodium .text-slate-900 {
+      color: #f8fafc !important;
+    }
+    body.theme-space #accuracyLogSection h3 {
+      color: #0f172a !important;
+    }
+
+    /* Keep text dark inside white/pastel pill badges & Swarm stage controls */
+    body.theme-space #phaseIntro .bg-indigo-100,
+    body.theme-space #phaseIntro #btnStartSwarm,
+    body.theme-space #phaseSwarm .bg-white\/92 button {
+      color: #1e293b !important;
+    }
+    body.theme-space #phaseSwarm #btnSkipToAnswer {
+      color: #ffffff !important;
+    }
+
+    /* Ensure form inputs, selects, options, and textareas are always dark text on white */
+    body.theme-ocean input,
+    body.theme-ocean select,
+    body.theme-ocean option,
+    body.theme-ocean textarea,
+    body.theme-space input,
+    body.theme-space select,
+    body.theme-space option,
+    body.theme-space textarea {
+      color: #0f172a !important;
+      background-color: #ffffff;
+    }
+
+    /* Ensure white cards, modals, and accuracy log table inside Ocean/Space stay crisp */
+    body.theme-ocean .modal-backdrop > div,
+    body.theme-space .modal-backdrop > div,
+    body.theme-ocean #accuracyLogSection,
+    body.theme-space #accuracyLogSection {
+      background-color: #f8fafc !important;
+      color: #0f172a !important;
+    }
+    body.theme-ocean #accuracyLogSection th,
+    body.theme-ocean #accuracyLogSection td,
+    body.theme-space #accuracyLogSection th,
+    body.theme-space #accuracyLogSection td {
+      color: #0f172a !important;
+    }
+
+    /* Ensure flying word banners have maximum contrast against Ocean & Space backgrounds */
+    body.theme-ocean .word-banner,
+    body.theme-space .word-banner {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border: 3px solid #0f172a !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 9999px;
+      filter: drop-shadow(0 6px 12px rgba(0, 80, 140, 0.08));
+      animation: driftCloud linear infinite;
+    }
+    body.theme-sky .cloud { background: rgba(255, 255, 255, 0.94); }
+    body.theme-ocean .cloud { background: rgba(224, 242, 254, 0.22); }
+    body.theme-space .cloud { background: rgba(199, 210, 254, 0.12); }
+
+    .cloud::before, .cloud::after {
+      content: '';
+      position: absolute;
+      background: inherit;
+      border-radius: 9999px;
+    }
+    .cloud-1 { width: 180px; height: 54px; top: 10%; left: -200px; animation-duration: 55s; }
+    .cloud-1::before { width: 70px; height: 70px; top: -35px; left: 28px; }
+    .cloud-1::after { width: 90px; height: 85px; top: -45px; left: 68px; }
+    .cloud-2 { width: 140px; height: 42px; top: 28%; left: -180px; animation-duration: 42s; animation-delay: -18s; opacity: 0.78; }
+    .cloud-2::before { width: 55px; height: 55px; top: -28px; left: 22px; }
+    .cloud-2::after { width: 70px; height: 64px; top: -34px; left: 54px; }
+    .cloud-3 { width: 220px; height: 62px; top: 60%; left: -250px; animation-duration: 68s; animation-delay: -32s; opacity: 0.68; }
+    .cloud-3::before { width: 85px; height: 85px; top: -42px; left: 36px; }
+    .cloud-3::after { width: 105px; height: 95px; top: -50px; left: 86px; }
+
+    @keyframes driftCloud {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(100vw + 320px)); }
+    }
+
+    /* Ocean bubbles */
+    .ocean-bubble {
+      display: none;
+      position: absolute;
+      bottom: -30px;
+      border-radius: 9999px;
+      background: rgba(224, 242, 254, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      animation: riseBubble linear infinite;
+    }
+    body.theme-ocean .ocean-bubble { display: block; }
+    @keyframes riseBubble {
+      0% { transform: translateY(0) scale(0.9); opacity: 0; }
+      15% { opacity: 0.8; }
+      100% { transform: translateY(-110vh) scale(1.15); opacity: 0; }
+    }
+
+    /* Space stars */
+    .space-star {
+      display: none;
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 0 8px rgba(255,255,255,0.85);
+      animation: twinkle 2.4s ease-in-out infinite alternate;
+    }
+    body.theme-space .space-star { display: block; }
+    @keyframes twinkle {
+      from { opacity: 0.3; transform: scale(0.8); }
+      to { opacity: 1; transform: scale(1.3); }
+    }
+
+    /* Chunky buttons */
+    .btn-chunky {
+      font-family: var(--font-display);
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.12s ease;
+      cursor: pointer;
+    }
+    .btn-chunky:hover:not(:disabled) { transform: translateY(-2px) scale(1.02); filter: brightness(1.04); }
+    .btn-chunky:active:not(:disabled) { transform: translateY(3px) scale(0.98); box-shadow: 0 1px 0 rgba(0,0,0,0.2) !important; }
+    .btn-chunky:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Flying swarm characters */
+    .flying-bug {
+      position: absolute;
+      will-change: transform;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .bug-bob {
+      animation: bugBob 0.55s ease-in-out infinite alternate;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    @keyframes bugBob {
+      from { transform: translateY(-7px) rotate(-2deg); }
+      to { transform: translateY(7px) rotate(2deg); }
+    }
+    .bug-wing-flap {
+      transform-origin: center;
+      animation: wingFlap 0.12s ease-in-out infinite alternate;
+    }
+    @keyframes wingFlap {
+      from { transform: scaleY(1); }
+      to { transform: scaleY(0.55); }
+    }
+
+    .word-banner {
+      font-family: var(--font-display);
+      background: #ffffff;
+      border: 3px solid #1e293b;
+      box-shadow: 0 4px 0 rgba(30,41,59,0.25);
+      border-radius: 1rem;
+      padding: 0.25rem 0.9rem;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    /* Slow-Mo Review highlight states */
+    .review-target .word-banner {
+      background: #bbf7d0 !important;
+      border-color: #15803d !important;
+      color: #14532d !important;
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.78) !important;
+    }
+    .review-distractor { opacity: 0.3 !important; filter: grayscale(0.8) !important; }
+    .golden-bee-glow { filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.98)); }
+    .shadow-bug-tint { filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.85)); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.65); opacity: 0; }
+      75% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in { animation: popIn 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+    @keyframes pulseSpeaker {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.55); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 22px rgba(59, 130, 246, 0); }
+    }
+    .speaker-pulse { animation: pulseSpeaker 1.4s infinite; }
+
+    @keyframes winnerBounce {
+      0%, 100% { transform: scale(1.03); }
+      50% { transform: scale(1.08); }
+    }
+    .answer-correct {
+      background: linear-gradient(135deg, #dcfce7 0%, #86efac 100%) !important;
+      border-color: #16a34a !important;
+      box-shadow: 0 8px 0 #15803d, 0 0 30px rgba(34, 197, 94, 0.45) !important;
+      animation: winnerBounce 0.8s ease-in-out infinite;
+    }
+    .answer-dim { opacity: 0.45; filter: grayscale(0.5); }
+
+    @keyframes podiumRise {
+      0% { transform: translateY(40px) scale(0.95); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .podium-step { animation: podiumRise 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    .scoreboard-collapsed #scoreboardBar { display: none !important; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .hidden { display: none !important; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #printWorksheetContainer, #printWorksheetContainer * { visibility: visible !important; }
+      #printWorksheetContainer {
+        position: fixed !important;
+        inset: 0 !important;
+        background: #fff !important;
+        padding: 20px !important;
+        z-index: 9999 !important;
+        display: block !important;
+      }
+      .no-print { display: none !important; }
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.4); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(30,41,59,0.28); border-radius: 99px; }
+  </style>
+</head>
+<body class="theme-garden flex flex-col min-h-screen">
+
+  <!-- Animated Theme Background -->
+  <div class="sky-bg" aria-hidden="true">
+    <div class="cloud cloud-1"></div>
+    <div class="cloud cloud-2"></div>
+    <div class="cloud cloud-3"></div>
+    <!-- Ocean Bubbles -->
+    <div class="ocean-bubble" style="left:12%; width:18px; height:18px; animation-duration:9s;"></div>
+    <div class="ocean-bubble" style="left:28%; width:12px; height:12px; animation-duration:7s; animation-delay:-2s;"></div>
+    <div class="ocean-bubble" style="left:48%; width:24px; height:24px; animation-duration:11s; animation-delay:-4s;"></div>
+    <div class="ocean-bubble" style="left:70%; width:15px; height:15px; animation-duration:8s; animation-delay:-1s;"></div>
+    <div class="ocean-bubble" style="left:86%; width:20px; height:20px; animation-duration:10s; animation-delay:-5s;"></div>
+    <!-- Space Stars -->
+    <div class="space-star" style="top:12%; left:10%;"></div>
+    <div class="space-star" style="top:22%; left:34%; animation-delay:-0.7s;"></div>
+    <div class="space-star" style="top:15%; left:62%; animation-delay:-1.2s;"></div>
+    <div class="space-star" style="top:38%; left:82%; animation-delay:-0.4s;"></div>
+    <div class="space-star" style="top:58%; left:18%; animation-delay:-1.5s;"></div>
+    <div class="space-star" style="top:72%; left:54%; animation-delay:-0.9s;"></div>
+    <div class="space-star" style="top:84%; left:76%; animation-delay:-1.8s;"></div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Global Error Banner -->
+  <div id="globalErrorBanner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[200] max-w-md w-[92%] bg-rose-600 text-white border-2 border-slate-900 rounded-2xl p-3 shadow-xl text-xs font-bold flex items-start justify-between gap-3">
+    <div>
+      <div class="text-sm font-display">⚠️ JavaScript Error Detected</div>
+      <div id="globalErrorText" class="mt-0.5 break-words font-mono opacity-95"></div>
+    </div>
+    <button type="button" id="btnDismissError" class="bg-white/20 hover:bg-white/30 rounded-lg px-2 py-1">✕</button>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app" class="relative z-10 flex flex-col w-full min-h-screen">
+
+    <!-- Header -->
+    <header class="w-full px-3 py-2 sm:px-5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/85 backdrop-blur-md border-b-4 border-slate-800/10 shadow-sm z-30">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button type="button" id="btnLogoHome" class="btn-chunky flex items-center gap-2 bg-amber-400 hover:bg-amber-300 border-2 border-slate-800 rounded-2xl px-3 py-1 shadow-[0_3px_0_#1e293b]" title="Back to Setup">
+          <span class="text-xl">🐝</span>
+          <span class="font-display font-bold text-lg sm:text-xl tracking-wide text-slate-900">SWARM!</span>
+        </button>
+
+        <div id="gameBadges" class="hidden flex items-center gap-2 flex-wrap">
+          <span id="roundBadge" class="font-display font-bold text-sm sm:text-base bg-indigo-600 text-white px-3 py-1 rounded-xl border-2 border-slate-800 shadow-[0_2px_0_#1e293b]">Round 1 / 11</span>
+          <span id="modeBadge" class="hidden sm:inline-flex font-bold text-xs sm:text-sm bg-emerald-100 text-emerald-900 px-2.5 py-1 rounded-xl border-2 border-emerald-300">Read + Write</span>
+          <span id="compBadge" class="hidden md:inline-flex font-bold text-xs sm:text-sm bg-sky-100 text-sky-900 px-2.5 py-1 rounded-xl border-2 border-sky-300">👀 Reading</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button type="button" id="btnToggleMusic" class="btn-chunky bg-white hover:bg-slate-50 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold shadow-[0_2px_0_#1e293b] flex items-center gap-1" title="Toggle Soundtrack">
+          <span id="musicIcon">🎵</span><span class="hidden md:inline">Music</span>
+        </button>
+        <button type="button" id="btnToggleSound" class="btn-chunky bg-white hover:bg-slate-50 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold shadow-[0_2px_0_#1e293b] flex items-center gap-1" title="Mute / Unmute">
+          <span id="soundIcon">🔊</span><span class="hidden sm:inline">Sound</span>
+        </button>
+        <button type="button" id="btnOpenCloudModal" class="btn-chunky bg-sky-100 hover:bg-sky-200 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold text-sky-900 shadow-[0_2px_0_#1e293b]" title="Firebase Cloud Save / Load">
+          ☁️ <span class="hidden md:inline">Cloud</span>
+        </button>
+        <button type="button" id="btnOpenLiveClass" class="btn-chunky bg-teal-100 hover:bg-teal-200 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold text-teal-900 shadow-[0_2px_0_#1e293b]" title="QR Code / Student Answer View">
+          📱 <span class="hidden md:inline">Live QR</span>
+        </button>
+        <button type="button" id="btnHowToPlay" class="btn-chunky bg-purple-100 hover:bg-purple-200 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold text-purple-900 shadow-[0_2px_0_#1e293b]">
+          ❓ <span class="hidden sm:inline">Rules</span>
+        </button>
+        <button type="button" id="btnOpenWordsModal" class="btn-chunky bg-amber-100 hover:bg-amber-200 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold text-amber-900 shadow-[0_2px_0_#1e293b]">
+          📝 <span class="hidden sm:inline">Words</span>
+        </button>
+        <button type="button" id="btnEndGameEarly" class="hidden btn-chunky bg-rose-100 hover:bg-rose-200 border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-sm font-bold text-rose-900 shadow-[0_2px_0_#1e293b]">
+          🏁 <span class="hidden sm:inline">Finish</span>
+        </button>
+        <button type="button" id="btnFullscreen" class="btn-chunky bg-slate-800 hover:bg-slate-700 text-white border-2 border-slate-900 rounded-xl px-3 py-1.5 text-sm font-bold shadow-[0_2px_0_#0f172a] flex items-center gap-1" title="Toggle Fullscreen">
+          <span id="fsIcon">⛶</span><span class="hidden sm:inline">Fullscreen</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: SETUP -->
+    <main id="screenSetup" class="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-6 flex flex-col gap-5">
+      <div class="bg-white/92 backdrop-blur border-4 border-slate-800 rounded-3xl p-4 sm:p-6 shadow-[0_8px_0_rgba(30,41,59,0.2)] flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div id="heroBugIcon" class="w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center bg-amber-300 border-4 border-slate-800 rounded-2xl shadow-[0_4px_0_#1e293b] shrink-0"></div>
+          <div>
+            <h1 class="font-display font-bold text-3xl sm:text-5xl text-slate-900 tracking-tight leading-none">SWARM!</h1>
+            <p class="font-bold text-slate-600 text-sm sm:text-lg mt-1">Classroom Reading, Listening & Counting Game</p>
+          </div>
+        </div>
+        <button type="button" id="btnStartGame" class="btn-chunky w-full md:w-auto bg-gradient-to-b from-emerald-400 to-emerald-500 text-white border-4 border-slate-800 rounded-2xl px-8 py-3.5 text-2xl font-bold shadow-[0_6px_0_#1e293b] flex items-center justify-center gap-2">
+          ▶ PLAY GAME!
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Column -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+          <section class="bg-white/92 border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_rgba(30,41,59,0.18)]">
+            <h2 class="font-display font-bold text-xl text-slate-900 mb-3 flex items-center gap-2">
+              <span>🎯</span> 1. Choose Game Variation
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="variationSelector">
+              <button type="button" data-mode="write" class="mode-card text-left p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 hover:bg-amber-50 transition-all">
+                <div class="font-display font-bold text-lg text-slate-900">✏️ Read + Write</div>
+                <div class="text-xs font-bold text-slate-600 mt-1">3 choices with sentences. Students write the sentence next to their answer.</div>
+              </button>
+              <button type="button" data-mode="read" class="mode-card text-left p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 hover:bg-sky-50 transition-all">
+                <div class="font-display font-bold text-lg text-slate-900">📖 Read + Read</div>
+                <div class="text-xs font-bold text-slate-600 mt-1">3 choices with sentences. Students stand up & read when their number is called.</div>
+              </button>
+              <button type="button" data-mode="say" class="mode-card text-left p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 hover:bg-emerald-50 transition-all">
+                <div class="font-display font-bold text-lg text-slate-900">🗣️ Read + Say</div>
+                <div class="text-xs font-bold text-slate-600 mt-1">3 choices with picture/emoji cards. Students say a sentence based on the picture.</div>
+              </button>
+              <button type="button" data-mode="guess" class="mode-card text-left p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 hover:bg-purple-50 transition-all">
+                <div class="font-display font-bold text-lg text-slate-900">🤫 Read + Guess</div>
+                <div class="text-xs font-bold text-slate-600 mt-1">No options shown! Students write their exact guess before the big reveal.</div>
+              </button>
+            </div>
+          </section>
+
+          <section class="bg-white/92 border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_rgba(30,41,59,0.18)] grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <h3 class="font-display font-bold text-base text-slate-900 mb-2">2. Input Mode</h3>
+              <div class="flex flex-col gap-2">
+                <button type="button" data-comp="reading" class="comp-btn btn-chunky px-3 py-2 rounded-xl border-2 border-slate-800 font-bold text-sm">👀 Reading Mode</button>
+                <button type="button" data-comp="listening" class="comp-btn btn-chunky px-3 py-2 rounded-xl border-2 border-slate-800 font-bold text-sm">👂 Listening Mode</button>
+              </div>
+            </div>
+            <div>
+              <h3 class="font-display font-bold text-base text-slate-900 mb-2">3. Rounds</h3>
+              <div class="flex flex-col gap-2">
+                <button type="button" data-rounds="11" class="rounds-btn btn-chunky px-3 py-2 rounded-xl border-2 border-slate-800 font-bold text-sm">11 Rounds</button>
+                <button type="button" data-rounds="unlimited" class="rounds-btn btn-chunky px-3 py-2 rounded-xl border-2 border-slate-800 font-bold text-sm">∞ Unlimited</button>
+              </div>
+            </div>
+            <div>
+              <h3 class="font-display font-bold text-base text-slate-900 mb-2">4. Difficulty</h3>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-diff="easy" class="diff-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🟢 Easy</button>
+                <button type="button" data-diff="medium" class="diff-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🟡 Medium</button>
+                <button type="button" data-diff="hard" class="diff-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🔴 Hard</button>
+                <button type="button" data-diff="expert" class="diff-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🟣 Expert</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="bg-white/92 border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_rgba(30,41,59,0.18)] grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <h3 class="font-display font-bold text-base text-slate-900 mb-2">🎨 Theme</h3>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-theme="garden" class="theme-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🌼 Garden</button>
+                <button type="button" data-theme="sky" class="theme-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">☁️ Sky</button>
+                <button type="button" data-theme="ocean" class="theme-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🌊 Ocean</button>
+                <button type="button" data-theme="space" class="theme-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs">🚀 Space</button>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2">
+              <h3 class="font-display font-bold text-base text-slate-900">⚡ Twists & Timer</h3>
+              <label class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="chkBonusBugs" class="w-4 h-4 accent-amber-500" />
+                Bonus/Trick Icons (Golden +2 & Shadow)
+              </label>
+              <label class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="chkDualTarget" class="w-4 h-4 accent-indigo-600" />
+                Dual-Target Mode (Count 2 words!)
+              </label>
+              <label class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="chkMinimalPairs" class="w-4 h-4 accent-rose-500" />
+                Minimal Pairs Distractors (Sound-alike)
+              </label>
+              <label class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="chkShuffleDeck" class="w-4 h-4 accent-emerald-600" checked />
+                Shuffle words & sentences
+              </label>
+              <label class="flex items-center justify-between gap-2 text-sm font-bold text-slate-700">
+                <span>Answer Timer:</span>
+                <select id="selectTimerSeconds" class="px-2 py-1 border-2 border-slate-300 rounded-lg font-bold bg-white">
+                  <option value="0">Off</option>
+                  <option value="10">10s</option>
+                  <option value="15">15s</option>
+                  <option value="20" selected>20s</option>
+                  <option value="30">30s</option>
+                </select>
+              </label>
+              <label class="flex items-center justify-between gap-2 text-sm font-bold text-slate-700">
+                <span>Scoring Mode:</span>
+                <select id="selectScoringMode" class="px-2 py-1 border-2 border-slate-300 rounded-lg font-bold bg-white text-xs sm:text-sm">
+                  <option value="swarm">Swarm Count Points</option>
+                  <option value="fixed1">1 Pt Per Correct</option>
+                </select>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column -->
+        <div class="lg:col-span-5 flex flex-col gap-5">
+          <section class="bg-white/92 border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_rgba(30,41,59,0.18)]">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-display font-bold text-xl text-slate-900 flex items-center gap-2">
+                <span>👥</span> Groups (2–6)
+              </h2>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnRemoveGroup" class="btn-chunky w-9 h-9 rounded-xl bg-rose-100 hover:bg-rose-200 border-2 border-slate-800 font-bold text-lg shadow-[0_2px_0_#1e293b]">−</button>
+                <span id="groupCountDisplay" class="font-display font-bold text-xl w-6 text-center">4</span>
+                <button type="button" id="btnAddGroup" class="btn-chunky w-9 h-9 rounded-xl bg-emerald-100 hover:bg-emerald-200 border-2 border-slate-800 font-bold text-lg shadow-[0_2px_0_#1e293b]">+</button>
+              </div>
+            </div>
+            <div id="groupsSetupList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </section>
+
+          <section class="bg-white/92 border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_rgba(30,41,59,0.18)] flex flex-col gap-3">
+            <div>
+              <h2 class="font-display font-bold text-xl text-slate-900 flex items-center gap-2">
+                <span>📚</span> Word & Task Bank
+              </h2>
+              <p class="text-sm font-bold text-slate-600 mt-1">
+                Loaded: <span id="setupWordCount" class="text-indigo-700 font-extrabold">11</span> words,
+                <span id="setupSentenceCount" class="text-emerald-700 font-extrabold">11</span> sentences,
+                <span id="setupPictureCount" class="text-amber-700 font-extrabold">11</span> pictures/emojis.
+              </p>
+            </div>
+            <button type="button" id="btnManageWordsSetup" class="btn-chunky w-full bg-amber-300 hover:bg-amber-200 border-2 border-slate-800 rounded-2xl py-2.5 font-display font-bold text-lg text-slate-900 shadow-[0_4px_0_#1e293b]">
+              ✏️ Edit Words, Sentences & Pictures
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btnExportJson" class="btn-chunky bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-slate-800 rounded-xl py-2 font-bold text-sm shadow-[0_3px_0_#1e293b]">⬇️ Export JSON</button>
+              <button type="button" id="btnImportJson" class="btn-chunky bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-2 border-slate-800 rounded-xl py-2 font-bold text-sm shadow-[0_3px_0_#1e293b]">⬆️ Import JSON</button>
+              <input type="file" id="inputImportJsonFile" accept=".json,application/json" class="hidden" />
+            </div>
+            <button type="button" id="btnOpenWorksheet" class="btn-chunky w-full bg-purple-200 hover:bg-purple-300 text-purple-900 border-2 border-slate-800 rounded-xl py-2 font-bold text-sm shadow-[0_3px_0_#1e293b]">
+              🖨️ Printable Worksheet Generator
+            </button>
+
+            <div class="pt-2 border-t-2 border-slate-200">
+              <div class="text-xs font-bold text-slate-600 mb-1.5">⚡ Built-In Preset Packs (10 Ready Decks):</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-preset="sight" class="preset-pack-btn btn-chunky bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Sight Words</button>
+                <button type="button" data-preset="verbs" class="preset-pack-btn btn-chunky bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Action Verbs</button>
+                <button type="button" data-preset="minimal" class="preset-pack-btn btn-chunky bg-rose-100 hover:bg-rose-200 text-rose-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">/iː/ vs /ɪ/</button>
+                <button type="button" data-preset="animals" class="preset-pack-btn btn-chunky bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Animals</button>
+                <button type="button" data-preset="food" class="preset-pack-btn btn-chunky bg-orange-100 hover:bg-orange-200 text-orange-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Food & Drinks</button>
+                <button type="button" data-preset="weather" class="preset-pack-btn btn-chunky bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Weather</button>
+                <button type="button" data-preset="routines" class="preset-pack-btn btn-chunky bg-teal-100 hover:bg-teal-200 text-teal-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Daily Routines</button>
+                <button type="button" data-preset="pasttense" class="preset-pack-btn btn-chunky bg-purple-100 hover:bg-purple-200 text-purple-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Past Tense</button>
+                <button type="button" data-preset="prepositions" class="preset-pack-btn btn-chunky bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Prepositions</button>
+                <button type="button" data-preset="classroom" class="preset-pack-btn btn-chunky bg-lime-100 hover:bg-lime-200 text-lime-900 border-2 border-slate-800 rounded-xl py-1.5 px-2 font-bold text-xs shadow-[0_2px_0_#1e293b]">Classroom</button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t-2 border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-600 flex items-center justify-between">
+                <span>💾 My Saved Sets</span>
+                <span id="customSetsCountBadge" class="bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full text-[10px]">0 saved</span>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="inputNewSavedSetName" type="text" placeholder="Set name (e.g., Unit 3 Vocab)" class="flex-1 min-w-0 px-2.5 py-1.5 border-2 border-slate-300 rounded-xl text-xs font-bold outline-none focus:border-emerald-500" />
+                <button type="button" id="btnSaveCurrentSet" class="btn-chunky bg-emerald-500 hover:bg-emerald-600 text-white border-2 border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shadow-[0_2px_0_#1e293b]">+ Save Current as New Set</button>
+              </div>
+              <div id="mySavedSetsList" class="space-y-1.5 max-h-40 overflow-y-auto">
+                <div class="text-xs font-semibold text-slate-400 text-center py-1">No custom sets saved yet.</div>
+              </div>
+            </div>
+
+            <p class="text-[11px] font-bold text-slate-500 text-center">
+              Keys: <kbd class="px-1 bg-slate-200 rounded">Space</kbd> Swarm • <kbd class="px-1 bg-slate-200 rounded">R</kbd> Audio • <kbd class="px-1 bg-slate-200 rounded">A</kbd> Reveal • <kbd class="px-1 bg-slate-200 rounded">1–6</kbd> Groups
+            </p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- SCREEN 2: ACTIVE GAMEPLAY -->
+    <main id="screenGame" class="hidden flex-1 w-full flex flex-col relative overflow-hidden">
+
+      <!-- Phase A: Intro -->
+      <section id="phaseIntro" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 text-center">
+        <div class="bg-white/94 backdrop-blur border-4 border-slate-800 rounded-[2.2rem] p-6 sm:p-10 max-w-3xl w-full shadow-[0_12px_0_rgba(30,41,59,0.2)] animate-pop-in">
+          <div class="inline-flex items-center gap-2 bg-indigo-100 text-indigo-900 font-display font-bold px-4 py-1.5 rounded-full border-2 border-indigo-300 text-sm sm:text-base mb-4">
+            <span id="introRoundLabel">Round 1</span><span>•</span><span id="introBugName">Ladybug Swarm</span>
+          </div>
+
+          <div id="introReadingView">
+            <p class="font-display font-semibold text-2xl sm:text-3xl text-slate-600 mb-2">Your word is…</p>
+            <div id="introTargetWord" class="font-display font-bold text-5xl sm:text-7xl md:text-8xl text-slate-900 tracking-wide my-4 break-words">apple</div>
+            <p class="font-bold text-slate-500 text-base sm:text-lg">Count how many times you see this EXACT word fly across the screen!</p>
+          </div>
+
+          <div id="introListeningView" class="hidden">
+            <p class="font-display font-semibold text-2xl sm:text-3xl text-slate-600 mb-4">Listen carefully to your word!</p>
+            <div class="flex flex-col items-center justify-center gap-4 my-4">
+              <button type="button" id="btnPlayWordAudio" class="speaker-pulse btn-chunky w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-b from-sky-400 to-blue-600 text-white border-4 border-slate-800 shadow-[0_8px_0_#1e293b] flex items-center justify-center text-5xl sm:text-6xl">🔊</button>
+              <button type="button" id="btnReplayWordAudio" class="btn-chunky bg-sky-100 hover:bg-sky-200 border-2 border-slate-800 rounded-xl px-4 py-1.5 font-bold text-sky-900 text-sm shadow-[0_2px_0_#1e293b]">🔁 Replay Word</button>
+              <div class="mt-2">
+                <button type="button" id="btnPeekWord" class="text-xs font-bold text-slate-500 hover:text-slate-800 underline">Teacher Peek (Toggle)</button>
+                <div id="peekWordDisplay" class="hidden mt-2 font-display font-bold text-2xl text-indigo-700 bg-indigo-50 px-4 py-1 rounded-xl border-2 border-indigo-200"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="countdownDisplay" class="hidden font-display font-bold text-7xl sm:text-8xl text-rose-500 my-4 animate-pop-in">3</div>
+
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" id="btnStartSwarm" class="btn-chunky bg-gradient-to-b from-amber-300 to-amber-500 text-slate-900 border-4 border-slate-800 rounded-2xl px-8 py-3.5 font-display font-bold text-2xl shadow-[0_6px_0_#1e293b]">
+              🚀 Ready? Start Swarm!
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Phase B: Swarm Stage -->
+      <section id="phaseSwarm" class="hidden flex-1 relative w-full min-h-[380px] overflow-hidden">
+        <div id="swarmStage" class="absolute inset-0 overflow-hidden"></div>
+        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-2 bg-white/92 backdrop-blur border-3 border-slate-800 rounded-2xl px-4 py-2 shadow-[0_5px_0_rgba(30,41,59,0.22)]">
+          <div class="w-28 sm:w-40 h-3 bg-slate-200 rounded-full overflow-hidden border border-slate-400">
+            <div id="swarmProgressBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <button type="button" id="btnPauseSwarm" class="btn-chunky bg-amber-200 hover:bg-amber-300 border-2 border-slate-800 rounded-xl px-3 py-1 text-sm font-bold shadow-[0_2px_0_#1e293b]">⏸ Pause</button>
+          <button type="button" id="btnSpeedSwarm" class="btn-chunky bg-sky-200 hover:bg-sky-300 border-2 border-slate-800 rounded-xl px-3 py-1 text-sm font-bold shadow-[0_2px_0_#1e293b]">⏩ 1x</button>
+          <button type="button" id="btnReplaySwarm" class="btn-chunky bg-purple-200 hover:bg-purple-300 border-2 border-slate-800 rounded-xl px-3 py-1 text-sm font-bold shadow-[0_2px_0_#1e293b]">🔁 Replay</button>
+          <button type="button" id="btnSkipToAnswer" class="btn-chunky bg-emerald-500 hover:bg-emerald-400 text-white border-2 border-slate-800 rounded-xl px-3 py-1 text-sm font-bold shadow-[0_2px_0_#1e293b]">Answer →</button>
+        </div>
+      </section>
+
+      <!-- Phase C: Answer & Results -->
+      <section id="phaseAnswer" class="hidden flex-1 flex flex-col items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-5xl bg-white/94 backdrop-blur border-4 border-slate-800 rounded-[2rem] p-4 sm:p-7 shadow-[0_10px_0_rgba(30,41,59,0.2)] flex flex-col gap-5 animate-pop-in">
+          <div class="text-center">
+            <h2 class="font-display font-bold text-3xl sm:text-5xl text-slate-900">How many did you read?</h2>
+            <p id="taskPromptText" class="font-bold text-base sm:text-xl text-indigo-700 bg-indigo-50 inline-block px-4 py-1.5 rounded-2xl border-2 border-indigo-200 mt-2">Write the sentence next to your answer.</p>
+            <div id="listeningRevealWord" class="hidden mt-3 font-display font-bold text-xl sm:text-2xl text-sky-900 bg-sky-100 border-2 border-sky-400 inline-flex items-center gap-2 px-4 py-1 rounded-xl">
+              👂 Target word was: <span id="listeningRevealWordText" class="underline"></span>
+            </div>
+          </div>
+
+          <div id="answerOptionsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+          <div id="answerTimerWrapper" class="w-full max-w-md mx-auto bg-slate-100 border-2 border-slate-300 rounded-2xl p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2 text-sm font-bold text-slate-700">
+              <span>⏱️ Answer Timer: <span id="answerTimerText" class="font-display text-lg text-indigo-700">20s</span></span>
+              <div class="flex items-center gap-1">
+                <button type="button" id="btnTimerToggle" class="btn-chunky bg-sky-500 text-white border border-slate-800 rounded-lg px-2.5 py-0.5 text-xs font-bold">Start</button>
+                <button type="button" id="btnTimerReset" class="btn-chunky bg-white text-slate-700 border border-slate-800 rounded-lg px-2 py-0.5 text-xs font-bold">Reset</button>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden border border-slate-400">
+              <div id="answerTimerBar" class="h-full bg-indigo-500 transition-all duration-200" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center gap-4 pt-2 border-t-2 border-slate-200">
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <button type="button" id="btnReplaySwarmFromAnswer" class="btn-chunky bg-purple-100 hover:bg-purple-200 border-2 border-slate-800 rounded-2xl px-4 py-2.5 font-display font-bold text-base text-purple-900 shadow-[0_3px_0_#1e293b]">🔁 Replay Swarm</button>
+              <button type="button" id="btnSlowMoReview" class="hidden btn-chunky bg-emerald-100 hover:bg-emerald-200 border-2 border-slate-800 rounded-2xl px-4 py-2.5 font-display font-bold text-base text-emerald-900 shadow-[0_3px_0_#1e293b]">🐢 Slow-Mo Review</button>
+              <button type="button" id="btnAnswerLiveQR" class="btn-chunky bg-teal-100 hover:bg-teal-200 border-2 border-slate-800 rounded-2xl px-4 py-2.5 font-display font-bold text-base text-teal-900 shadow-[0_3px_0_#1e293b]">📱 Live Answers (<span id="answerLiveCountBadge">0</span>)</button>
+              <button type="button" id="btnRevealAnswer" class="btn-chunky bg-gradient-to-b from-amber-300 to-amber-500 border-3 border-slate-800 rounded-2xl px-8 py-3 font-display font-bold text-2xl text-slate-900 shadow-[0_5px_0_#1e293b]">✨ Reveal Answer!</button>
+              <div id="pointsBadge" class="hidden font-display font-bold text-2xl sm:text-3xl bg-emerald-500 text-white px-5 py-2 rounded-2xl border-3 border-slate-800 shadow-[0_4px_0_#1e293b] animate-pop-in">+7 pts!</div>
+            </div>
+
+            <div id="groupAwardPanel" class="hidden w-full bg-slate-50 border-2 border-slate-300 rounded-2xl p-3 sm:p-4 text-center">
+              <p class="font-bold text-sm sm:text-base text-slate-700 mb-2">
+                Click every group that got it right to award <span id="awardPtsValue" class="font-extrabold text-emerald-700">+7</span> points (keys 1–6):
+              </p>
+              <div id="groupAwardButtons" class="flex flex-wrap items-center justify-center gap-2.5"></div>
+            </div>
+
+            <button type="button" id="btnNextRound" class="hidden btn-chunky bg-gradient-to-b from-indigo-500 to-indigo-600 text-white border-3 border-slate-800 rounded-2xl px-9 py-3 font-display font-bold text-2xl shadow-[0_5px_0_#1e293b]">Next Round →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Phase D: Victory -->
+      <section id="phaseVictory" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+        <div class="w-full max-w-4xl bg-white/95 border-4 border-slate-800 rounded-[2.2rem] p-6 sm:p-10 shadow-[0_12px_0_rgba(30,41,59,0.25)] text-center animate-pop-in">
+          <div class="text-6xl sm:text-7xl mb-2">🏆</div>
+          <h2 class="font-display font-bold text-4xl sm:text-6xl text-slate-900">GREAT JOB!</h2>
+          <p id="winnerAnnouncement" class="font-display font-bold text-2xl sm:text-3xl text-emerald-600 mt-2 mb-6"></p>
+          <div id="victoryPodium" class="flex items-end justify-center gap-3 sm:gap-5 mb-6 min-h-[160px] pt-4"></div>
+          <div id="victoryLeaderboard" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6"></div>
+          <div id="accuracyLogSection" class="hidden text-left bg-slate-50 border-3 border-slate-800 rounded-2xl p-4 mb-6">
+            <h3 class="font-display font-bold text-xl text-slate-900 mb-2">📊 Round-by-Round Accuracy Log</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border-collapse">
+                <thead>
+                  <tr class="border-b-2 border-slate-300 text-slate-600">
+                    <th class="py-1.5 px-2 text-left">Round</th>
+                    <th class="py-1.5 px-2 text-left">Target Word(s)</th>
+                    <th class="py-1.5 px-2 text-center">Count</th>
+                    <th class="py-1.5 px-2 text-left">Groups Correct</th>
+                    <th class="py-1.5 px-2 text-right">Accuracy</th>
+                  </tr>
+                </thead>
+                <tbody id="accuracyLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" id="btnPlayAgain" class="btn-chunky bg-gradient-to-b from-emerald-400 to-emerald-500 text-white border-4 border-slate-800 rounded-2xl px-8 py-3 font-display font-bold text-2xl shadow-[0_5px_0_#1e293b]">🔄 Play Again</button>
+            <button type="button" id="btnBackToSetup" class="btn-chunky bg-amber-300 hover:bg-amber-200 text-slate-900 border-4 border-slate-800 rounded-2xl px-8 py-3 font-display font-bold text-2xl shadow-[0_5px_0_#1e293b]">⚙️ Back to Setup</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Live Scoreboard Drawer -->
+      <footer id="scoreboardFooter" class="w-full bg-white/90 backdrop-blur-md border-t-4 border-slate-800/15 px-3 py-1.5 z-30 transition-all">
+        <div class="max-w-7xl mx-auto flex items-center justify-center mb-1">
+          <button type="button" id="btnToggleScoreDrawer" class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 border border-slate-300 rounded-full px-3 py-0.5">▾ Hide Scoreboard</button>
+        </div>
+        <div id="scoreboardBar" class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3"></div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- MODAL: RULES -->
+  <div id="modalRules" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-[0_12px_0_rgba(30,41,59,0.28)]">
+      <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-4">
+        <h3 class="font-display font-bold text-2xl text-slate-900">❓ How to Play SWARM!</h3>
+        <button type="button" data-close-modal="modalRules" class="btn-chunky w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-800 font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-slate-700 font-semibold text-sm sm:text-base">
+        <p>1. <strong>Show or Listen:</strong> Each round reveals (or speaks aloud in Listening Mode) a target word.</p>
+        <p>2. <strong>Count Carefully:</strong> Theme characters fly across the screen carrying words. Count <em>only</em> the target word!</p>
+        <p>3. <strong>Complete the Task:</strong> Write, Read, Say a sentence, or Guess the exact count depending on the chosen mode.</p>
+        <p>4. <strong>Shortcuts:</strong> <code>Space</code> launches swarm • <code>R</code> replays audio • <code>A</code> reveals answer • <code>1–6</code> awards points.</p>
+      </div>
+      <div class="mt-5 text-right">
+        <button type="button" data-close-modal="modalRules" class="btn-chunky bg-indigo-600 text-white border-2 border-slate-800 rounded-xl px-6 py-2 font-display font-bold shadow-[0_3px_0_#1e293b]">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: WORD MANAGER -->
+  <div id="modalWords" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col p-5 sm:p-6 shadow-[0_12px_0_rgba(30,41,59,0.28)]">
+      <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-4">
+        <h3 class="font-display font-bold text-2xl text-slate-900">📝 Word, Sentence & Picture Manager</h3>
+        <button type="button" data-close-modal="modalWords" class="btn-chunky w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-800 font-bold">✕</button>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mb-4">
+        <button type="button" data-wtab="pairs" class="wtab-btn btn-chunky bg-amber-300 border-2 border-slate-800 rounded-xl px-4 py-1.5 font-bold text-sm">Words & Distractors</button>
+        <button type="button" data-wtab="sentences" class="wtab-btn btn-chunky bg-slate-100 border-2 border-slate-800 rounded-xl px-4 py-1.5 font-bold text-sm">Sentences</button>
+        <button type="button" data-wtab="pictures" class="wtab-btn btn-chunky bg-slate-100 border-2 border-slate-800 rounded-xl px-4 py-1.5 font-bold text-sm">Pictures / Emojis</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+        <div id="wtab-pairs" class="wtab-panel space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input id="inputNewWord" type="text" placeholder="Target word (e.g., apple)" class="sm:col-span-5 px-3 py-2 border-2 border-slate-300 rounded-xl font-bold focus:border-indigo-500 outline-none" />
+            <input id="inputNewDistractor" type="text" placeholder="Wrong word (e.g., aple)" class="sm:col-span-5 px-3 py-2 border-2 border-slate-300 rounded-xl font-bold focus:border-indigo-500 outline-none" />
+            <button type="button" id="btnAddWordPair" class="sm:col-span-2 btn-chunky bg-emerald-500 text-white border-2 border-slate-800 rounded-xl py-2 font-bold shadow-[0_2px_0_#1e293b]">+ Add</button>
+          </div>
+          <div id="wordPairsList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+        </div>
+
+        <div id="wtab-sentences" class="wtab-panel hidden space-y-3">
+          <div class="flex gap-2">
+            <input id="inputNewSentence" type="text" placeholder="Type a sentence..." class="flex-1 px-3 py-2 border-2 border-slate-300 rounded-xl font-bold focus:border-indigo-500 outline-none" />
+            <button type="button" id="btnAddSentence" class="btn-chunky bg-emerald-500 text-white border-2 border-slate-800 rounded-xl px-5 py-2 font-bold shadow-[0_2px_0_#1e293b]">+ Add</button>
+          </div>
+          <div id="sentencesList" class="space-y-2 max-h-52 overflow-y-auto"></div>
+        </div>
+
+        <div id="wtab-pictures" class="wtab-panel hidden space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input id="inputNewPictureVal" type="text" placeholder="Emoji (e.g., 🍎) OR image URL" class="sm:col-span-6 px-3 py-2 border-2 border-slate-300 rounded-xl font-bold focus:border-indigo-500 outline-none" />
+            <input id="inputNewPictureLabel" type="text" placeholder="Optional label" class="sm:col-span-4 px-3 py-2 border-2 border-slate-300 rounded-xl font-bold focus:border-indigo-500 outline-none" />
+            <button type="button" id="btnAddPicture" class="sm:col-span-2 btn-chunky bg-emerald-500 text-white border-2 border-slate-800 rounded-xl py-2 font-bold shadow-[0_2px_0_#1e293b]">+ Add</button>
+          </div>
+          <div id="picturesList" class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-4 mt-4 border-t-2 border-slate-200">
+        <button type="button" id="btnAskResetDefaults" class="btn-chunky bg-rose-100 hover:bg-rose-200 text-rose-900 border-2 border-slate-800 rounded-xl px-4 py-2 text-sm font-bold shadow-[0_2px_0_#1e293b]">🔄 Reset to Defaults</button>
+        <button type="button" data-close-modal="modalWords" class="btn-chunky bg-indigo-600 text-white border-2 border-slate-800 rounded-xl px-6 py-2 font-display font-bold shadow-[0_3px_0_#1e293b]">Save & Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RESET CONFIRM -->
+  <div id="modalConfirmReset" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-[0_12px_0_rgba(30,41,59,0.3)] text-center">
+      <div class="text-5xl mb-2">⚠️</div>
+      <h3 class="font-display font-bold text-2xl text-slate-900">Reset to Defaults?</h3>
+      <p class="font-semibold text-slate-600 mt-2 mb-5">This will replace your custom words, sentences, and pictures with the default starter set.</p>
+      <div class="flex items-center justify-center gap-3">
+        <button type="button" data-close-modal="modalConfirmReset" class="btn-chunky bg-slate-200 hover:bg-slate-300 border-2 border-slate-800 rounded-xl px-5 py-2 font-bold">Cancel</button>
+        <button type="button" id="btnConfirmResetYes" class="btn-chunky bg-rose-500 hover:bg-rose-600 text-white border-2 border-slate-800 rounded-xl px-5 py-2 font-bold shadow-[0_3px_0_#1e293b]">Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SCORE ADJUST -->
+  <div id="modalScoreAdjust" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-[0_12px_0_rgba(30,41,59,0.3)] text-center">
+      <h3 id="scoreAdjustTitle" class="font-display font-bold text-2xl text-slate-900 mb-3">Adjust Score</h3>
+      <div id="scoreAdjustCurrent" class="font-display font-bold text-5xl text-indigo-600 my-3">0</div>
+      <div class="flex items-center justify-center gap-2 my-4">
+        <button type="button" data-adj="-5" class="score-adj-btn btn-chunky bg-rose-100 border-2 border-slate-800 rounded-xl px-3 py-2 font-bold">−5</button>
+        <button type="button" data-adj="-1" class="score-adj-btn btn-chunky bg-rose-200 border-2 border-slate-800 rounded-xl px-4 py-2 font-bold">−1</button>
+        <button type="button" data-adj="1" class="score-adj-btn btn-chunky bg-emerald-200 border-2 border-slate-800 rounded-xl px-4 py-2 font-bold">+1</button>
+        <button type="button" data-adj="5" class="score-adj-btn btn-chunky bg-emerald-100 border-2 border-slate-800 rounded-xl px-3 py-2 font-bold">+5</button>
+      </div>
+      <button type="button" data-close-modal="modalScoreAdjust" class="btn-chunky w-full bg-indigo-600 text-white border-2 border-slate-800 rounded-xl py-2 font-display font-bold shadow-[0_3px_0_#1e293b]">Done</button>
+    </div>
+  </div>
+
+  <!-- MODAL: NOTICE -->
+  <div id="modalNotice" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-[0_12px_0_rgba(30,41,59,0.3)] text-center">
+      <div id="noticeIcon" class="text-5xl mb-2">💡</div>
+      <h3 id="noticeTitle" class="font-display font-bold text-2xl text-slate-900">Notice</h3>
+      <p id="noticeMessage" class="font-semibold text-slate-600 mt-2 mb-5"></p>
+      <button type="button" data-close-modal="modalNotice" class="btn-chunky bg-indigo-600 text-white border-2 border-slate-800 rounded-xl px-6 py-2 font-display font-bold shadow-[0_3px_0_#1e293b]">OK</button>
+    </div>
+  </div>
+
+  <!-- MODAL: FIREBASE CLOUD -->
+  <div id="modalCloud" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-[0_12px_0_rgba(30,41,59,0.3)]">
+      <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-4">
+        <h3 class="font-display font-bold text-2xl text-slate-900">☁️ Firebase Cloud Save / Load</h3>
+        <button type="button" data-close-modal="modalCloud" class="btn-chunky w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-800 font-bold">✕</button>
+      </div>
+      <p class="text-xs font-bold text-slate-600 mb-2">Pre-loaded with your Firebase v10 config. Local auto-save works offline too.</p>
+      <textarea id="inputFirebaseConfig" rows="4" class="w-full p-2.5 border-2 border-slate-300 rounded-xl font-mono text-xs outline-none focus:border-sky-500"></textarea>
+      <div class="flex flex-wrap gap-2 mt-2 mb-4">
+        <button type="button" id="btnConnectFirebase" class="btn-chunky bg-sky-500 text-white border-2 border-slate-800 rounded-xl px-4 py-1.5 text-sm font-bold shadow-[0_2px_0_#1e293b]">🔌 Connect Firebase</button>
+        <span id="firebaseStatusBadge" class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-300">Not Connected</span>
+      </div>
+      <div class="border-t-2 border-slate-200 pt-3 space-y-2">
+        <div class="flex gap-2">
+          <input id="inputCloudSetName" type="text" placeholder="Set name (e.g., Grade 3 Unit 2)" class="flex-1 px-3 py-2 border-2 border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-sky-500" />
+          <button type="button" id="btnCloudSave" class="btn-chunky bg-emerald-500 text-white border-2 border-slate-800 rounded-xl px-4 py-2 text-sm font-bold shadow-[0_2px_0_#1e293b]">Save</button>
+        </div>
+        <button type="button" id="btnCloudLoadList" class="btn-chunky w-full bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border-2 border-slate-800 rounded-xl py-1.5 text-sm font-bold">🔄 Refresh Cloud Sets</button>
+        <div id="cloudSetsList" class="space-y-1.5 max-h-40 overflow-y-auto pt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AUTO-RESUME -->
+  <div id="modalResumeSession" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-[0_12px_0_rgba(30,41,59,0.3)] text-center">
+      <div class="text-5xl mb-2">⏱️</div>
+      <h3 class="font-display font-bold text-2xl text-slate-900">Unfinished Game Found</h3>
+      <p id="resumeSessionText" class="font-semibold text-slate-600 mt-2 mb-5">Resume your previous round with current group scores?</p>
+      <div class="flex items-center justify-center gap-3">
+        <button type="button" id="btnStartFreshSession" class="btn-chunky bg-slate-200 hover:bg-slate-300 border-2 border-slate-800 rounded-xl px-5 py-2 font-bold">Start Fresh</button>
+        <button type="button" id="btnResumeSessionYes" class="btn-chunky bg-emerald-500 hover:bg-emerald-600 text-white border-2 border-slate-800 rounded-xl px-5 py-2 font-bold shadow-[0_3px_0_#1e293b]">Resume Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LIVE QR -->
+  <div id="modalLiveClass" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-[0_12px_0_rgba(30,41,59,0.3)]">
+      <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-4">
+        <h3 class="font-display font-bold text-2xl text-slate-900">📱 QR Code / Student Answer View</h3>
+        <button type="button" data-close-modal="modalLiveClass" class="btn-chunky w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-800 font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Class Access Mode</label>
+            <div class="flex gap-2">
+              <button type="button" id="btnLiveModeOpen" class="btn-chunky flex-1 bg-emerald-500 text-white border-2 border-slate-800 rounded-xl py-1.5 text-xs font-bold">Random / Open</button>
+              <button type="button" id="btnLiveModeSpecific" class="btn-chunky flex-1 bg-white text-slate-700 border-2 border-slate-800 rounded-xl py-1.5 text-xs font-bold">Specific Class</button>
+            </div>
+          </div>
+
+          <div id="specificClassPanel" class="hidden space-y-2 bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
+            <label class="block text-xs font-bold text-slate-600">Select Active Class</label>
+            <select id="selectActiveClass" class="w-full px-2.5 py-1.5 border-2 border-slate-300 rounded-xl text-sm font-bold bg-white"></select>
+            <input id="inputNewClassName" type="text" placeholder="New class name (e.g., Grade 4A)" class="w-full px-2.5 py-1.5 border-2 border-slate-300 rounded-xl text-xs font-bold" />
+            <textarea id="inputNewClassRoster" rows="3" placeholder="Allowed student names (one per line)" class="w-full p-2 border-2 border-slate-300 rounded-xl text-xs font-semibold"></textarea>
+            <button type="button" id="btnSaveClassRoster" class="btn-chunky w-full bg-indigo-600 text-white border-2 border-slate-800 rounded-xl py-1.5 text-xs font-bold">+ Save Class & Roster</button>
+          </div>
+
+          <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 text-xs font-bold text-sky-900 space-y-1">
+            <div>Room Code: <span id="liveRoomCodeDisplay" class="font-display text-base text-indigo-700">----</span></div>
+            <div class="break-all font-mono text-[11px] text-slate-600" id="liveJoinUrlText"></div>
+            <div class="flex gap-2 pt-1">
+              <button type="button" id="btnNewRoomCode" class="btn-chunky bg-white border border-slate-800 rounded-lg px-2 py-1 text-xs">🔄 New Code</button>
+              <button type="button" id="btnCopyJoinUrl" class="btn-chunky bg-sky-500 text-white border border-slate-800 rounded-lg px-2 py-1 text-xs">📋 Copy Link</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
+          <div id="qrCodeCanvasBox" class="bg-white p-2 rounded-xl border-2 border-slate-300 min-w-[164px] min-h-[164px] flex items-center justify-center"></div>
+          <p class="text-[11px] font-bold text-slate-500 mt-2 text-center">Students scan this QR code when hosted online (e.g., GitHub Pages).</p>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t-2 border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+          <h4 class="font-display font-bold text-lg text-slate-900">📥 Live Submitted Answers (<span id="liveAnswersCount">0</span>)</h4>
+          <button type="button" id="btnRefreshLiveAnswers" class="btn-chunky bg-slate-100 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-bold">🔄 Refresh</button>
+        </div>
+        <div id="liveAnswersList" class="space-y-1.5 max-h-40 overflow-y-auto text-xs font-bold text-slate-700">
+          <div class="text-slate-400">No student answers submitted yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STUDENT MOBILE JOIN VIEW (?join=ROOM_CODE) -->
+  <div id="studentJoinScreen" class="hidden fixed inset-0 z-[150] bg-gradient-to-b from-sky-400 to-emerald-200 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-[0_10px_0_rgba(30,41,59,0.25)] space-y-4">
+      <div class="text-center">
+        <div class="text-4xl mb-1">🐝</div>
+        <h2 class="font-display font-bold text-3xl text-slate-900">SWARM! Join</h2>
+        <p class="text-xs font-bold text-slate-600">Room: <span id="studentRoomBadge" class="text-indigo-700 font-extrabold"></span></p>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-700">Your Name or Group Name</label>
+        <input id="studentNameInput" type="text" placeholder="e.g., Alice or Group 1" class="w-full px-3 py-2.5 border-2 border-slate-300 rounded-xl font-bold outline-none focus:border-indigo-500" />
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-700">Your Answer (Count)</label>
+        <input id="studentAnswerInput" type="number" min="0" placeholder="Enter number..." class="w-full px-3 py-2.5 border-2 border-slate-300 rounded-xl font-display text-2xl text-center font-bold outline-none focus:border-emerald-500" />
+        <button type="button" id="btnStudentSubmitAnswer" class="btn-chunky w-full bg-emerald-500 hover:bg-emerald-600 text-white border-3 border-slate-800 rounded-2xl py-3 font-display font-bold text-xl shadow-[0_4px_0_#1e293b]">✅ Submit Answer</button>
+      </div>
+      <div id="studentStatusMsg" class="text-center text-sm font-bold text-slate-600"></div>
+    </div>
+  </div>
+
+  <!-- PRINTABLE WORKSHEET -->
+  <div id="printWorksheetContainer" class="hidden">
+    <div class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[120] flex items-center justify-center p-4">
+      <div class="bg-white border-4 border-slate-800 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col p-5 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-200 pb-3 mb-3">
+          <h3 class="font-display font-bold text-2xl text-slate-900">🖨️ Printable Worksheet Preview</h3>
+          <div class="flex items-center gap-2">
+            <label class="text-sm font-bold text-slate-700">Rounds:
+              <input id="inputWorksheetRounds" type="number" min="1" max="30" value="11" class="w-16 ml-1 px-2 py-1 border-2 border-slate-300 rounded-lg font-bold" />
+            </label>
+            <button type="button" id="btnDoPrintWorksheet" class="btn-chunky bg-emerald-500 text-white border-2 border-slate-800 rounded-xl px-4 py-1.5 text-sm font-bold">Print Now</button>
+            <button type="button" id="btnCloseWorksheet" class="btn-chunky w-9 h-9 rounded-xl bg-slate-100 border-2 border-slate-800 font-bold">✕</button>
+          </div>
+        </div>
+        <div id="worksheetPreviewBody" class="flex-1 overflow-y-auto border-2 border-slate-200 rounded-xl p-4 bg-white"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function (e) {
+      var banner = document.getElementById('globalErrorBanner');
+      var text = document.getElementById('globalErrorText');
+      if (banner && text) {
+        text.textContent = (e && e.message ? e.message : 'Unknown error') + (e && e.lineno ? ' (Line ' + e.lineno + ')' : '');
+        banner.classList.remove('hidden');
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+      function onClick(id, handler) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('click', handler);
+        return el;
+      }
+
+      function onEvent(id, ev, handler) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener(ev, handler);
+        return el;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      onClick('btnDismissError', function () {
+        var b = document.getElementById('globalErrorBanner');
+        if (b) b.classList.add('hidden');
+      });
+
+      // =====================================================================
+      // 1. DEFAULT DATA, PRESETS, COLORS & THEME CHARACTERS
+      // =====================================================================
+      var DEFAULT_WORDS = [
+        { word: 'apple', distractor: 'aple' },
+        { word: 'happy', distractor: 'hapy' },
+        { word: 'jump', distractor: 'jamp' },
+        { word: 'book', distractor: 'back' },
+        { word: 'water', distractor: 'watter' },
+        { word: 'friend', distractor: 'frend' },
+        { word: 'cloud', distractor: 'clowd' },
+        { word: 'music', distractor: 'musc' },
+        { word: 'smile', distractor: 'smil' },
+        { word: 'tiger', distractor: 'tigr' },
+        { word: 'pizza', distractor: 'piza' }
+      ];
+
+      var DEFAULT_SENTENCES = [
+        'I like to eat a sweet red apple.',
+        'My friend is very happy today.',
+        'Can you jump over the log?',
+        'Please open your English book.',
+        'Drink plenty of fresh water.',
+        'She is my best friend at school.',
+        'Look at that fluffy white cloud.',
+        'We love listening to fun music.',
+        'A big smile makes everyone glad.',
+        'The orange tiger runs very fast.',
+        'We had cheesy pizza for lunch!'
+      ];
+
+      var DEFAULT_PICTURES = [
+        { value: '🍎', label: 'Apple' },
+        { value: '😊', label: 'Happy' },
+        { value: '🦘', label: 'Jump' },
+        { value: '📚', label: 'Book' },
+        { value: '💧', label: 'Water' },
+        { value: '🤝', label: 'Friends' },
+        { value: '☁️', label: 'Cloud' },
+        { value: '🎵', label: 'Music' },
+        { value: '😁', label: 'Smile' },
+        { value: '🐯', label: 'Tiger' },
+        { value: '🍕', label: 'Pizza' }
+      ];
+
+      var PRESET_PACKS = {
+        sight: {
+          name: 'Common Sight Words',
+          words: [
+            { word: 'because', distractor: 'becuase' }, { word: 'their', distractor: 'there' },
+            { word: 'where', distractor: 'were' }, { word: 'friend', distractor: 'frend' },
+            { word: 'always', distractor: 'alwayz' }, { word: 'should', distractor: 'shoud' },
+            { word: 'around', distractor: 'arownd' }, { word: 'before', distractor: 'befor' },
+            { word: 'really', distractor: 'realy' }, { word: 'please', distractor: 'pleese' },
+            { word: 'though', distractor: 'thow' }
+          ],
+          sentences: [
+            'I am happy because it is Friday.', 'Their classroom is very bright.',
+            'Where did you put your pencil?', 'My friend shared a snack with me.',
+            'We always try our best in class.', 'You should drink more water.',
+            'Let us walk around the playground.', 'Wash your hands before lunch.',
+            'That movie was really funny.', 'Please open the window.',
+            'It was cold, though sunny.'
+          ]
+        },
+        verbs: {
+          name: 'Action Verbs',
+          words: [
+            { word: 'climb', distractor: 'clime' }, { word: 'dance', distractor: 'danse' },
+            { word: 'swim', distractor: 'swin' }, { word: 'laugh', distractor: 'laf' },
+            { word: 'catch', distractor: 'cach' }, { word: 'write', distractor: 'rite' },
+            { word: 'sleep', distractor: 'slep' }, { word: 'jump', distractor: 'jamp' },
+            { word: 'draw', distractor: 'dro' }, { word: 'run', distractor: 'ran' },
+            { word: 'sing', distractor: 'sink' }
+          ],
+          sentences: [
+            'Monkeys can climb tall trees.', 'We love to dance to music.',
+            'Fish swim fast in the ocean.', 'The joke made everyone laugh.',
+            'Try to catch the red ball.', 'Please write your name at the top.',
+            'Cats sleep in the warm sun.', 'Frogs jump high over the pond.',
+            'I like to draw cute animals.', 'The dog likes to run outside.',
+            'Birds sing in the morning.'
+          ]
+        },
+        minimal: {
+          name: 'Minimal Pairs: /iː/ vs /ɪ/',
+          words: [
+            { word: 'sheep', distractor: 'ship' }, { word: 'beat', distractor: 'bit' },
+            { word: 'seat', distractor: 'sit' }, { word: 'feet', distractor: 'fit' },
+            { word: 'eat', distractor: 'it' }, { word: 'green', distractor: 'grin' },
+            { word: 'heat', distractor: 'hit' }, { word: 'sleep', distractor: 'slip' },
+            { word: 'leave', distractor: 'live' }, { word: 'peach', distractor: 'pitch' },
+            { word: 'cheap', distractor: 'chip' }
+          ],
+          sentences: [
+            'The white sheep is on the hill.', 'Keep the beat with the drum.',
+            'Please take a seat quietly.', 'My feet are tired from walking.',
+            'We eat healthy fruit every day.', 'The grass is bright green.',
+            'Turn down the heat a little.', 'Babies sleep a lot.',
+            'We leave school at three.', 'This peach tastes very sweet.',
+            'That toy is very cheap.'
+          ]
+        },
+        animals: {
+          name: 'Animals & Habitats',
+          words: [
+            { word: 'forest', distractor: 'forst' }, { word: 'desert', distractor: 'dessert' },
+            { word: 'ocean', distractor: 'oshen' }, { word: 'jungle', distractor: 'jungl' },
+            { word: 'penguin', distractor: 'pengwin' }, { word: 'dolphin', distractor: 'dolfin' },
+            { word: 'giraffe', distractor: 'giraf' }, { word: 'camel', distractor: 'camle' },
+            { word: 'eagle', distractor: 'eagl' }, { word: 'turtle', distractor: 'turtl' },
+            { word: 'whale', distractor: 'wale' }
+          ],
+          sentences: [
+            'Bears live in the deep green forest.', 'The dry desert gets very little rain.',
+            'Many colorful fish swim in the ocean.', 'Monkeys swing in the warm jungle.',
+            'A penguin cannot fly in the sky.', 'The friendly dolphin jumped above the wave.',
+            'The tall giraffe eats leaves from trees.', 'A camel can walk across the sand.',
+            'The eagle soared high over the mountain.', 'The slow turtle hid inside its shell.',
+            'The giant whale sang under the sea.'
+          ]
+        },
+        food: {
+          name: 'Food & Drinks',
+          words: [
+            { word: 'bread', distractor: 'bred' }, { word: 'cheese', distractor: 'chese' },
+            { word: 'noodle', distractor: 'noodl' }, { word: 'banana', distractor: 'bananna' },
+            { word: 'orange', distractor: 'oranj' }, { word: 'chicken', distractor: 'chiken' },
+            { word: 'cookie', distractor: 'cokie' }, { word: 'juice', distractor: 'juse' },
+            { word: 'salad', distractor: 'salid' }, { word: 'water', distractor: 'watter' },
+            { word: 'soup', distractor: 'soop' }
+          ],
+          sentences: [
+            'We baked fresh bread for breakfast.', 'I put yellow cheese on my sandwich.',
+            'She ate a hot bowl of noodle soup.', 'A ripe banana is sweet and soft.',
+            'He peeled a juicy orange at lunch.', 'Mom cooked tasty chicken for dinner.',
+            'May I have one chocolate cookie?', 'Cold apple juice tastes great.',
+            'We shared a crisp green salad.', 'Remember to drink plenty of water.',
+            'The tomato soup is nice and warm.'
+          ]
+        },
+        weather: {
+          name: 'Weather & Seasons',
+          words: [
+            { word: 'sunny', distractor: 'suny' }, { word: 'rainy', distractor: 'raniy' },
+            { word: 'cloudy', distractor: 'clowdy' }, { word: 'windy', distractor: 'windi' },
+            { word: 'snowy', distractor: 'snoy' }, { word: 'storm', distractor: 'stom' },
+            { word: 'summer', distractor: 'sumer' }, { word: 'winter', distractor: 'wintr' },
+            { word: 'spring', distractor: 'sprng' }, { word: 'autumn', distractor: 'autum' },
+            { word: 'rainbow', distractor: 'ranbow' }
+          ],
+          sentences: [
+            'It is bright and sunny outside today.', 'Bring an umbrella on a rainy day.',
+            'The sky looks very cloudy this morning.', 'It is too windy to play badminton.',
+            'We built a snowman on the snowy hill.', 'A loud storm brought heavy rain.',
+            'We go swimming in the hot summer.', 'Wear a thick coat during winter.',
+            'Flowers bloom in the warm spring.', 'Leaves turn red and gold in autumn.',
+            'We saw a bright rainbow after the rain.'
+          ]
+        },
+        routines: {
+          name: 'Daily Routines',
+          words: [
+            { word: 'wake', distractor: 'wak' }, { word: 'brush', distractor: 'brsh' },
+            { word: 'wash', distractor: 'wosh' }, { word: 'dress', distractor: 'dres' },
+            { word: 'breakfast', distractor: 'brekfast' }, { word: 'school', distractor: 'scool' },
+            { word: 'study', distractor: 'stady' }, { word: 'lunch', distractor: 'luch' },
+            { word: 'dinner', distractor: 'diner' }, { word: 'shower', distractor: 'shwer' },
+            { word: 'sleep', distractor: 'slep' }
+          ],
+          sentences: [
+            'I wake up at seven every morning.', 'Always brush your teeth twice a day.',
+            'Please wash your hands before eating.', 'Get dressed quickly for school.',
+            'We eat a healthy breakfast together.', 'They walk to school with their friends.',
+            'She likes to study English after class.', 'What did you bring for lunch today?',
+            'My family eats dinner at six o’clock.', 'Take a warm shower before bed.',
+            'Go to sleep early on school nights.'
+          ]
+        },
+        pasttense: {
+          name: 'Past Tense Verbs',
+          words: [
+            { word: 'went', distractor: 'want' }, { word: 'saw', distractor: 'was' },
+            { word: 'ate', distractor: 'eat' }, { word: 'made', distractor: 'mad' },
+            { word: 'took', distractor: 'take' }, { word: 'played', distractor: 'plaid' },
+            { word: 'walked', distractor: 'walk' }, { word: 'cooked', distractor: 'cook' },
+            { word: 'wrote', distractor: 'write' }, { word: 'read', distractor: 'red' },
+            { word: 'ran', distractor: 'run' }
+          ],
+          sentences: [
+            'Yesterday we went to the park.', 'I saw a cute puppy on the street.',
+            'He ate two slices of pizza.', 'She made a birthday card for Mom.',
+            'We took many photos at the zoo.', 'They played soccer after school.',
+            'Our class walked to the library.', 'Dad cooked noodles for dinner.',
+            'The student wrote a funny story.', 'I read a great book last night.',
+            'The rabbit ran across the field.'
+          ]
+        },
+        prepositions: {
+          name: 'Prepositions of Place',
+          words: [
+            { word: 'under', distractor: 'undr' }, { word: 'above', distractor: 'abov' },
+            { word: 'between', distractor: 'betwen' }, { word: 'behind', distractor: 'behnd' },
+            { word: 'inside', distractor: 'insid' }, { word: 'outside', distractor: 'outsid' },
+            { word: 'beside', distractor: 'besid' }, { word: 'across', distractor: 'acros' },
+            { word: 'near', distractor: 'neer' }, { word: 'front', distractor: 'frnt' },
+            { word: 'around', distractor: 'arownd' }
+          ],
+          sentences: [
+            'The cat is sleeping under the chair.', 'A bright clock hangs above the board.',
+            'Sit between your two best friends.', 'The ball rolled behind the sofa.',
+            'Put your pencils inside the box.', 'The kids are playing outside now.',
+            'My bag is beside the classroom door.', 'Look carefully before walking across the road.',
+            'The park is very near our school.', 'Please stand in front of the class.',
+            'We ran around the big playground.'
+          ]
+        },
+        classroom: {
+          name: 'Classroom Objects',
+          words: [
+            { word: 'pencil', distractor: 'pencle' }, { word: 'eraser', distractor: 'erasr' },
+            { word: 'ruler', distractor: 'rular' }, { word: 'marker', distractor: 'markr' },
+            { word: 'desk', distractor: 'dusk' }, { word: 'chair', distractor: 'cher' },
+            { word: 'board', distractor: 'bored' }, { word: 'paper', distractor: 'papr' },
+            { word: 'scissors', distractor: 'scisors' }, { word: 'glue', distractor: 'glu' },
+            { word: 'notebook', distractor: 'notebok' }
+          ],
+          sentences: [
+            'Write your name with a sharp pencil.', 'Use an eraser to fix the spelling.',
+            'Draw a straight line with your ruler.', 'The teacher wrote with a blue marker.',
+            'Keep your desk neat and tidy.', 'Please push in your chair gently.',
+            'Look at the words on the board.', 'Take out one sheet of paper.',
+            'Be careful when holding scissors.', 'Put a little glue on the corner.',
+            'Open your notebook to page ten.'
+          ]
+        }
+      };
+
+      var GROUP_COLORS = [
+        { name: 'Red', bg: '#ef4444', light: '#fee2e2', text: '#991b1b' },
+        { name: 'Blue', bg: '#3b82f6', light: '#dbeafe', text: '#1e40af' },
+        { name: 'Green', bg: '#10b981', light: '#d1fae5', text: '#065f46' },
+        { name: 'Purple', bg: '#8b5cf6', light: '#ede9fe', text: '#5b21b6' },
+        { name: 'Orange', bg: '#f97316', light: '#ffedd5', text: '#9a3412' },
+        { name: 'Pink', bg: '#ec4899', light: '#fce7f3', text: '#9d174d' }
+      ];
+
+      var BUG_TYPES = [
+        {
+          id: 'ladybug', name: 'Ladybug Swarm',
+          svg: function () {
+            return '<svg viewBox="0 0 64 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+              '<g class="bug-wing-flap"><ellipse cx="22" cy="14" rx="10" ry="7" fill="#dbeafe" opacity="0.85" stroke="#1e293b" stroke-width="2"/><ellipse cx="38" cy="14" rx="10" ry="7" fill="#dbeafe" opacity="0.85" stroke="#1e293b" stroke-width="2"/></g>' +
+              '<ellipse cx="32" cy="30" rx="20" ry="17" fill="#ef4444" stroke="#1e293b" stroke-width="3"/><path d="M12 30 H52" stroke="#1e293b" stroke-width="2.5"/>' +
+              '<circle cx="24" cy="24" r="3.5" fill="#1e293b"/><circle cx="38" cy="24" r="3.5" fill="#1e293b"/><circle cx="26" cy="36" r="3.5" fill="#1e293b"/><circle cx="40" cy="35" r="3" fill="#1e293b"/>' +
+              '<circle cx="14" cy="30" r="8" fill="#1e293b"/><circle cx="11" cy="27" r="2.2" fill="#fff"/><circle cx="11" cy="27" r="1" fill="#000"/></svg>';
+          }
+        },
+        {
+          id: 'bee', name: 'Busy Bee Swarm',
+          svg: function () {
+            return '<svg viewBox="0 0 68 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+              '<g class="bug-wing-flap"><ellipse cx="26" cy="14" rx="9" ry="12" fill="#e0f2fe" opacity="0.9" stroke="#1e293b" stroke-width="2"/><ellipse cx="40" cy="15" rx="8" ry="10" fill="#e0f2fe" opacity="0.9" stroke="#1e293b" stroke-width="2"/></g>' +
+              '<polygon points="54,30 66,30 54,35" fill="#1e293b"/><ellipse cx="34" cy="32" rx="22" ry="14" fill="#facc15" stroke="#1e293b" stroke-width="3"/>' +
+              '<path d="M26 19 V45 M36 18 V46 M46 21 V43" stroke="#1e293b" stroke-width="5"/><circle cx="18" cy="29" r="3.2" fill="#fff"/><circle cx="17" cy="29" r="1.5" fill="#000"/><circle cx="16" cy="35" r="2.2" fill="#f97316"/></svg>';
+          }
+        },
+        {
+          id: 'firefly', name: 'Firefly Swarm',
+          svg: function () {
+            return '<svg viewBox="0 0 68 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+              '<g class="bug-wing-flap"><ellipse cx="30" cy="15" rx="14" ry="7" fill="#cbd5e1" opacity="0.85" stroke="#1e293b" stroke-width="2"/></g>' +
+              '<ellipse cx="46" cy="32" rx="12" ry="10" fill="#fef08a" stroke="#eab308" stroke-width="3"/><ellipse cx="30" cy="32" rx="18" ry="11" fill="#78350f" stroke="#1e293b" stroke-width="3"/>' +
+              '<circle cx="14" cy="30" r="8" fill="#92400e" stroke="#1e293b" stroke-width="2.5"/><circle cx="11" cy="28" r="2.5" fill="#fff"/><circle cx="10.5" cy="28" r="1.2" fill="#000"/></svg>';
+          }
+        },
+        {
+          id: 'dragonfly', name: 'Dragonfly Swarm',
+          svg: function () {
+            return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+              '<g class="bug-wing-flap"><ellipse cx="30" cy="13" rx="16" ry="6" fill="#bae6fd" opacity="0.85" stroke="#1e293b" stroke-width="2"/><ellipse cx="30" cy="43" rx="14" ry="5" fill="#bae6fd" opacity="0.85" stroke="#1e293b" stroke-width="2"/></g>' +
+              '<rect x="26" y="25" width="38" height="8" rx="4" fill="#38bdf8" stroke="#1e293b" stroke-width="2.5"/><path d="M36 25 V33 M46 25 V33 M56 25 V33" stroke="#1e293b" stroke-width="3"/>' +
+              '<ellipse cx="22" cy="29" rx="12" ry="10" fill="#0284c7" stroke="#1e293b" stroke-width="2.5"/><circle cx="13" cy="26" r="4.5" fill="#fff" stroke="#1e293b" stroke-width="1.5"/><circle cx="12" cy="26" r="2" fill="#000"/></svg>';
+          }
+        },
+        {
+          id: 'butterfly', name: 'Butterfly Swarm',
+          svg: function () {
+            return '<svg viewBox="0 0 68 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+              '<g class="bug-wing-flap"><ellipse cx="36" cy="18" rx="15" ry="12" fill="#2dd4bf" stroke="#1e293b" stroke-width="2.5"/><circle cx="40" cy="16" r="4" fill="#fef08a"/><ellipse cx="44" cy="36" rx="12" ry="9" fill="#0ea5e9" stroke="#1e293b" stroke-width="2.5"/></g>' +
+              '<ellipse cx="26" cy="30" rx="14" ry="7" fill="#a3e635" stroke="#1e293b" stroke-width="2.5"/><circle cx="14" cy="29" r="7" fill="#84cc16" stroke="#1e293b" stroke-width="2.5"/><circle cx="12" cy="27" r="2" fill="#000"/></svg>';
+          }
+        }
+      ];
+
+      var THEME_CHARACTERS = {
+        garden: BUG_TYPES,
+        sky: [
+          {
+            id: 'airplane', name: 'Airplane Squadron',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<polygon points="36,24 54,8 46,24" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<polygon points="56,24 66,14 64,28" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<ellipse cx="36" cy="29" rx="28" ry="9" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="22" cy="28" r="3" fill="#38bdf8" stroke="#1e293b" stroke-width="1.5"/>' +
+                '<circle cx="32" cy="28" r="2.8" fill="#38bdf8" stroke="#1e293b" stroke-width="1.5"/>' +
+                '<circle cx="42" cy="28" r="2.8" fill="#38bdf8" stroke="#1e293b" stroke-width="1.5"/>' +
+                '<polygon points="30,33 50,47 42,33" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/></svg>';
+            }
+          },
+          {
+            id: 'helicopter', name: 'Helicopter Fleet',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<line x1="8" y1="13" x2="54" y2="13" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>' +
+                '<line x1="31" y1="13" x2="31" y2="21" stroke="#1e293b" stroke-width="3"/>' +
+                '<rect x="44" y="27" width="22" height="7" rx="3" fill="#facc15" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<line x1="65" y1="21" x2="65" y2="39" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>' +
+                '<ellipse cx="30" cy="30" rx="18" ry="12" fill="#facc15" stroke="#1e293b" stroke-width="3"/>' +
+                '<path d="M14 29 A10 8 0 0 1 28 21 L28 31 Z" fill="#bae6fd" stroke="#1e293b" stroke-width="2"/>' +
+                '<path d="M16 46 H42" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/></svg>';
+            }
+          },
+          {
+            id: 'balloon', name: 'Hot Air Balloon Drift',
+            svg: function () {
+              return '<svg viewBox="0 0 64 64" class="w-12 h-12 sm:w-14 sm:h-14 drop-shadow-md">' +
+                '<ellipse cx="32" cy="24" rx="20" ry="20" fill="#fb7185" stroke="#1e293b" stroke-width="3"/>' +
+                '<path d="M22 6 C27 16 27 32 24 42" fill="none" stroke="#fef08a" stroke-width="6"/>' +
+                '<path d="M42 6 C37 16 37 32 40 42" fill="none" stroke="#38bdf8" stroke-width="6"/>' +
+                '<ellipse cx="32" cy="24" rx="20" ry="20" fill="none" stroke="#1e293b" stroke-width="3"/>' +
+                '<line x1="26" y1="43" x2="27" y2="50" stroke="#1e293b" stroke-width="2"/>' +
+                '<line x1="38" y1="43" x2="37" y2="50" stroke="#1e293b" stroke-width="2"/>' +
+                '<rect x="25" y="50" width="14" height="10" rx="2" fill="#b45309" stroke="#1e293b" stroke-width="2.5"/></svg>';
+            }
+          },
+          {
+            id: 'kite', name: 'Kite Parade',
+            svg: function () {
+              return '<svg viewBox="0 0 68 58" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+                '<path d="M44 36 Q54 44 62 34 T66 48" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>' +
+                '<polygon points="28,6 46,24 28,42 10,24" fill="#a855f7" stroke="#1e293b" stroke-width="3"/>' +
+                '<polygon points="28,6 46,24 28,24" fill="#facc15" stroke="#1e293b" stroke-width="2"/>' +
+                '<polygon points="10,24 28,24 28,42" fill="#38bdf8" stroke="#1e293b" stroke-width="2"/></svg>';
+            }
+          },
+          {
+            id: 'blimp', name: 'Blimp Armada',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<polygon points="52,18 66,10 64,26" fill="#0ea5e9" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<polygon points="52,36 66,44 64,28" fill="#0ea5e9" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<ellipse cx="34" cy="27" rx="28" ry="15" fill="#fb923c" stroke="#1e293b" stroke-width="3"/>' +
+                '<path d="M10 27 H58" stroke="#fff" stroke-width="4"/>' +
+                '<rect x="26" y="42" width="16" height="8" rx="3" fill="#475569" stroke="#1e293b" stroke-width="2.5"/></svg>';
+            }
+          }
+        ],
+        ocean: [
+          {
+            id: 'fish', name: 'Tropical Fish School',
+            svg: function () {
+              return '<svg viewBox="0 0 68 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+                '<polygon points="48,28 66,14 62,28 66,42" fill="#fb923c" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<ellipse cx="30" cy="28" rx="22" ry="14" fill="#fb923c" stroke="#1e293b" stroke-width="3"/>' +
+                '<path d="M26 15 V41 M36 16 V40" stroke="#fff" stroke-width="5"/>' +
+                '<circle cx="18" cy="25" r="3.5" fill="#fff" stroke="#1e293b" stroke-width="1.5"/><circle cx="17" cy="25" r="1.6" fill="#000"/></svg>';
+            }
+          },
+          {
+            id: 'turtle', name: 'Sea Turtle Glide',
+            svg: function () {
+              return '<svg viewBox="0 0 68 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+                '<ellipse cx="14" cy="28" rx="8" ry="6" fill="#4ade80" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<ellipse cx="26" cy="40" rx="7" ry="10" fill="#4ade80" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<ellipse cx="44" cy="39" rx="6" ry="8" fill="#4ade80" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<ellipse cx="36" cy="28" rx="20" ry="14" fill="#15803d" stroke="#1e293b" stroke-width="3"/>' +
+                '<path d="M24 28 H48 M36 15 V41" stroke="#86efac" stroke-width="2.5"/><circle cx="11" cy="26" r="1.8" fill="#000"/></svg>';
+            }
+          },
+          {
+            id: 'jellyfish', name: 'Jellyfish Drift',
+            svg: function () {
+              return '<svg viewBox="0 0 64 62" class="w-12 h-12 sm:w-14 sm:h-14 drop-shadow-md">' +
+                '<path d="M20 34 Q16 46 22 56 M28 34 Q26 48 30 58 M36 34 Q38 48 34 58 M44 34 Q48 46 42 56" fill="none" stroke="#f472b6" stroke-width="3" stroke-linecap="round"/>' +
+                '<path d="M12 34 A20 20 0 0 1 52 34 Z" fill="#f9a8d4" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="24" cy="24" r="3" fill="#fff"/><circle cx="38" cy="22" r="2.5" fill="#fff"/></svg>';
+            }
+          },
+          {
+            id: 'stingray', name: 'Stingray Wave',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<path d="M46 28 Q58 26 68 32" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>' +
+                '<path d="M10 28 C20 8 42 12 48 28 C42 44 20 48 10 28 Z" fill="#38bdf8" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="22" cy="23" r="2.5" fill="#fff"/><circle cx="21" cy="23" r="1.2" fill="#000"/></svg>';
+            }
+          },
+          {
+            id: 'dolphin', name: 'Dolphin Pod',
+            svg: function () {
+              return '<svg viewBox="0 0 74 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<polygon points="34,19 42,7 44,21" fill="#0284c7" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<polygon points="58,28 70,18 66,28 70,38" fill="#0284c7" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<path d="M6 31 C16 14 44 16 60 28 C46 38 22 40 6 31 Z" fill="#38bdf8" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="20" cy="26" r="2.2" fill="#000"/></svg>';
+            }
+          }
+        ],
+        space: [
+          {
+            id: 'spaceship', name: 'Spaceship Squadron',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<polygon points="54,22 68,28 54,34" fill="#fb923c" stroke="#facc15" stroke-width="2"/>' +
+                '<polygon points="36,16 54,8 48,22" fill="#6366f1" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<polygon points="36,40 54,48 48,34" fill="#6366f1" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<path d="M10 28 C18 16 42 16 56 24 L56 32 C42 40 18 40 10 28 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="28" cy="28" r="6" fill="#38bdf8" stroke="#1e293b" stroke-width="2.5"/></svg>';
+            }
+          },
+          {
+            id: 'rocket', name: 'Rocket Launch',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<polygon points="56,22 70,28 56,34" fill="#facc15" stroke="#ef4444" stroke-width="2"/>' +
+                '<polygon points="44,18 56,10 54,22" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<polygon points="44,38 56,46 54,34" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<path d="M8 28 L22 18 H56 V38 H22 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>' +
+                '<path d="M8 28 L22 18 V38 Z" fill="#ef4444" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<circle cx="36" cy="28" r="5" fill="#38bdf8" stroke="#1e293b" stroke-width="2.5"/></svg>';
+            }
+          },
+          {
+            id: 'ufo', name: 'UFO Fleet',
+            svg: function () {
+              return '<svg viewBox="0 0 68 56" class="w-12 h-11 sm:w-14 sm:h-12 drop-shadow-md">' +
+                '<ellipse cx="34" cy="24" rx="14" ry="12" fill="#a7f3d0" stroke="#1e293b" stroke-width="3"/>' +
+                '<ellipse cx="34" cy="31" rx="28" ry="10" fill="#64748b" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="18" cy="32" r="3" fill="#facc15"/><circle cx="34" cy="35" r="3" fill="#facc15"/><circle cx="50" cy="32" r="3" fill="#facc15"/></svg>';
+            }
+          },
+          {
+            id: 'satellite', name: 'Satellite Orbit',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<rect x="6" y="18" width="18" height="20" rx="2" fill="#2563eb" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<rect x="48" y="18" width="18" height="20" rx="2" fill="#2563eb" stroke="#1e293b" stroke-width="2.5"/>' +
+                '<line x1="24" y1="28" x2="48" y2="28" stroke="#1e293b" stroke-width="4"/>' +
+                '<rect x="28" y="16" width="16" height="24" rx="4" fill="#cbd5e1" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="36" cy="28" r="4" fill="#facc15" stroke="#1e293b" stroke-width="2"/></svg>';
+            }
+          },
+          {
+            id: 'comet', name: 'Comet Shower',
+            svg: function () {
+              return '<svg viewBox="0 0 72 56" class="w-14 h-11 sm:w-16 sm:h-12 drop-shadow-md">' +
+                '<polygon points="24,18 68,28 24,38" fill="#38bdf8" opacity="0.85"/>' +
+                '<polygon points="24,22 56,28 24,34" fill="#fef08a"/>' +
+                '<circle cx="22" cy="28" r="12" fill="#e0f2fe" stroke="#1e293b" stroke-width="3"/>' +
+                '<circle cx="18" cy="24" r="3" fill="#fff"/></svg>';
+            }
+          }
+        ]
+      };
+
+      // =====================================================================
+      // 2. APPLICATION STATE
+      // =====================================================================
+      var state = {
+        mode: 'write',
+        component: 'reading',
+        roundsSetting: '11',
+        difficulty: 'medium',
+        theme: 'garden',
+        bonusBugs: false,
+        dualTarget: false,
+        minimalPairsMode: false,
+        shuffleDeck: true,
+        timerSeconds: 20,
+        scoringMode: 'swarm',
+        soundEnabled: true,
+        musicEnabled: false,
+        currentRound: 1,
+        currentWordObj: null,
+        secondTargetWord: null,
+        currentBugType: BUG_TYPES[0],
+        targetCount: 5,
+        distractorCount: 2,
+        roundPoints: 5,
+        answerRevealed: false,
+        isReviewMode: false,
+        isPaused: false,
+        speedMultiplier: 1,
+        spawnList: [],
+        activeBugs: [],
+        swarmRafId: null,
+        swarmElapsed: 0,
+        swarmNextIndex: 0,
+        awardedGroupsThisRound: new Set(),
+        adjustingGroupId: null,
+        words: JSON.parse(JSON.stringify(DEFAULT_WORDS)),
+        sentences: DEFAULT_SENTENCES.slice(),
+        pictures: JSON.parse(JSON.stringify(DEFAULT_PICTURES)),
+        roundWords: [],
+        roundSentences: [],
+        accuracyLog: [],
+        customSavedSets: [],
+        groups: [
+          { id: 1, name: 'Group 1', score: 0, color: GROUP_COLORS[0] },
+          { id: 2, name: 'Group 2', score: 0, color: GROUP_COLORS[1] },
+          { id: 3, name: 'Group 3', score: 0, color: GROUP_COLORS[2] },
+          { id: 4, name: 'Group 4', score: 0, color: GROUP_COLORS[3] }
+        ],
+        roomCode: String(Math.floor(1000 + Math.random() * 9000)),
+        liveAccessMode: 'open',
+        classes: [],
+        activeClassName: '',
+        liveAnswers: []
+      };
+
+      function getActiveThemeCharacters() {
+        return THEME_CHARACTERS[state.theme] || BUG_TYPES;
+      }
+
+      // =====================================================================
+      // 3. WEB AUDIO API & SPEECH
+      // =====================================================================
+      var audioCtx = null;
+      var musicInterval = null;
+
+      function ensureAudio() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playPop() {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(520, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(760, ctx.currentTime + 0.08);
+        g.gain.setValueAtTime(0.11, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + 0.1);
+      }
+
+      function playChime() {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        [523.25, 659.25, 783.99].forEach(function (freq, i) {
+          var o = ctx.createOscillator();
+          var g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.value = freq;
+          var t = ctx.currentTime + i * 0.08;
+          g.gain.setValueAtTime(0.12, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t);
+          o.stop(t + 0.3);
+        });
+      }
+
+      function playFanfare() {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, i) {
+          var o = ctx.createOscillator();
+          var g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.value = freq;
+          var t = ctx.currentTime + i * 0.12;
+          g.gain.setValueAtTime(0.14, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t);
+          o.stop(t + 0.48);
+        });
+      }
+
+      function startSoundtrack() {
+        if (!state.musicEnabled || !state.soundEnabled || musicInterval) return;
+        var notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23];
+        var step = 0;
+        musicInterval = setInterval(function () {
+          if (!state.musicEnabled || !state.soundEnabled) {
+            stopSoundtrack();
+            return;
+          }
+          var ctx = ensureAudio();
+          if (!ctx) return;
+          var o = ctx.createOscillator();
+          var g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.value = notes[step % notes.length];
+          g.gain.setValueAtTime(0.045, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start();
+          o.stop(ctx.currentTime + 0.19);
+          step++;
+        }, 220);
+      }
+
+      function stopSoundtrack() {
+        if (musicInterval) {
+          clearInterval(musicInterval);
+          musicInterval = null;
+        }
+      }
+
+      function speakWord(text, customAudioDataUrl) {
+        if (customAudioDataUrl) {
+          try {
+            var audio = new Audio(customAudioDataUrl);
+            audio.play().catch(function () {});
+            return;
+          } catch (e) { /* fallback */ }
+        }
+        if (!('speechSynthesis' in window)) {
+          showNotice('Speech Not Supported', 'Your browser does not support text-to-speech. Use Teacher Peek instead.', '🔇');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(String(text || ''));
+        u.rate = 0.85;
+        u.pitch = 1.05;
+        u.lang = 'en-US';
+        window.speechSynthesis.speak(u);
+      }
+
+      // =====================================================================
+      // 4. CONFETTI
+      // =====================================================================
+      var confettiParticles = [];
+      var confettiRaf = null;
+      function launchConfetti(count) {
+        var canvas = document.getElementById('confettiCanvas');
+        if (!canvas) return;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        var ctx = canvas.getContext('2d');
+        var colors = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#fb923c'];
+        for (var i = 0; i < (count || 60); i++) {
+          confettiParticles.push({
+            x: Math.random() * canvas.width,
+            y: -10 - Math.random() * 60,
+            vx: (Math.random() - 0.5) * 6,
+            vy: 3 + Math.random() * 5,
+            size: 6 + Math.random() * 6,
+            color: colors[i % colors.length],
+            rot: Math.random() * 360
+          });
+        }
+        if (confettiRaf) return;
+        function step() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (var j = confettiParticles.length - 1; j >= 0; j--) {
+            var p = confettiParticles[j];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += 6;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot * Math.PI / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+            if (p.y > canvas.height + 20) confettiParticles.splice(j, 1);
+          }
+          if (confettiParticles.length > 0) confettiRaf = requestAnimationFrame(step);
+          else { confettiRaf = null; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+        }
+        confettiRaf = requestAnimationFrame(step);
+      }
+
+      // =====================================================================
+      // 5. ANSWER TIMER
+      // =====================================================================
+      var answerTimerInterval = null;
+      var answerTimeLeft = 20;
+
+      function stopAnswerTimer() {
+        if (answerTimerInterval) {
+          clearInterval(answerTimerInterval);
+          answerTimerInterval = null;
+        }
+        var btn = document.getElementById('btnTimerToggle');
+        if (btn) btn.textContent = 'Start';
+      }
+
+      function updateAnswerTimerUI() {
+        var wrap = document.getElementById('answerTimerWrapper');
+        var txt = document.getElementById('answerTimerText');
+        var bar = document.getElementById('answerTimerBar');
+        if (!wrap) return;
+        if (state.timerSeconds <= 0) {
+          wrap.classList.add('hidden');
+          return;
+        }
+        wrap.classList.remove('hidden');
+        if (txt) txt.textContent = answerTimeLeft + 's';
+        if (bar) {
+          var pct = Math.max(0, Math.min(100, (answerTimeLeft / state.timerSeconds) * 100));
+          bar.style.width = pct + '%';
+          bar.className = 'h-full transition-all duration-200 ' + (pct <= 25 ? 'bg-rose-500' : pct <= 50 ? 'bg-amber-500' : 'bg-indigo-500');
+        }
+      }
+
+      function resetAnswerTimer() {
+        stopAnswerTimer();
+        answerTimeLeft = state.timerSeconds || 0;
+        updateAnswerTimerUI();
+      }
+
+      function toggleAnswerTimer() {
+        if (state.timerSeconds <= 0) return;
+        if (answerTimerInterval) {
+          stopAnswerTimer();
+          return;
+        }
+        if (answerTimeLeft <= 0) answerTimeLeft = state.timerSeconds;
+        var btn = document.getElementById('btnTimerToggle');
+        if (btn) btn.textContent = 'Pause';
+        answerTimerInterval = setInterval(function () {
+          answerTimeLeft--;
+          updateAnswerTimerUI();
+          if (answerTimeLeft <= 0) {
+            stopAnswerTimer();
+            playChime();
+          }
+        }, 1000);
+      }
+
+      // =====================================================================
+      // 6. STORAGE & THEME
+      // =====================================================================
+      var STORAGE_KEY = 'swarm_classroom_state_v2';
+      var SESSION_KEY = 'swarm_active_session_v1';
+      var CUSTOM_SETS_KEY = 'swarm_custom_saved_sets_v1';
+
+      function saveCustomSetsToStorage() {
+        try { localStorage.setItem(CUSTOM_SETS_KEY, JSON.stringify(state.customSavedSets)); } catch (e) {}
+      }
+      function loadCustomSetsFromStorage() {
+        try {
+          var raw = localStorage.getItem(CUSTOM_SETS_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.customSavedSets = parsed;
+          }
+        } catch (e) {}
+      }
+      function saveActiveSession() {
+        try {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({
+            currentRound: state.currentRound,
+            mode: state.mode,
+            component: state.component,
+            roundsSetting: state.roundsSetting,
+            difficulty: state.difficulty,
+            scoringMode: state.scoringMode,
+            theme: state.theme,
+            groups: state.groups,
+            roundWords: state.roundWords,
+            roundSentences: state.roundSentences,
+            accuracyLog: state.accuracyLog,
+            savedAt: Date.now()
+          }));
+        } catch (e) {}
+      }
+      function clearActiveSession() {
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      }
+      function saveStateToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            mode: state.mode,
+            component: state.component,
+            roundsSetting: state.roundsSetting,
+            difficulty: state.difficulty,
+            theme: state.theme,
+            bonusBugs: state.bonusBugs,
+            dualTarget: state.dualTarget,
+            minimalPairsMode: state.minimalPairsMode,
+            shuffleDeck: state.shuffleDeck,
+            timerSeconds: state.timerSeconds,
+            scoringMode: state.scoringMode,
+            classes: state.classes,
+            activeClassName: state.activeClassName,
+            groups: state.groups.map(function (g) { return { name: g.name, color: g.color }; }),
+            words: state.words,
+            sentences: state.sentences,
+            pictures: state.pictures
+          }));
+        } catch (e) {}
+      }
+      function loadStateFromStorage() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          if (data.mode) state.mode = data.mode;
+          if (data.component) state.component = data.component;
+          if (data.roundsSetting) state.roundsSetting = data.roundsSetting;
+          if (data.difficulty) state.difficulty = data.difficulty;
+          if (data.theme) state.theme = data.theme === 'night' ? 'sky' : data.theme;
+          if (typeof data.bonusBugs === 'boolean') state.bonusBugs = data.bonusBugs;
+          if (typeof data.dualTarget === 'boolean') state.dualTarget = data.dualTarget;
+          if (typeof data.minimalPairsMode === 'boolean') state.minimalPairsMode = data.minimalPairsMode;
+          if (typeof data.shuffleDeck === 'boolean') state.shuffleDeck = data.shuffleDeck;
+          if (typeof data.timerSeconds === 'number') state.timerSeconds = data.timerSeconds;
+          if (data.scoringMode) state.scoringMode = data.scoringMode;
+          if (Array.isArray(data.classes)) state.classes = data.classes;
+          if (typeof data.activeClassName === 'string') state.activeClassName = data.activeClassName;
+          if (Array.isArray(data.words) && data.words.length) state.words = data.words;
+          if (Array.isArray(data.sentences) && data.sentences.length) state.sentences = data.sentences;
+          if (Array.isArray(data.pictures) && data.pictures.length) state.pictures = data.pictures;
+          if (Array.isArray(data.groups) && data.groups.length >= 2) {
+            state.groups = data.groups.slice(0, 6).map(function (g, i) {
+              return { id: i + 1, name: g.name || ('Group ' + (i + 1)), score: 0, color: g.color || GROUP_COLORS[i % GROUP_COLORS.length] };
+            });
+          }
+        } catch (e) {}
+      }
+
+      function applyTheme(theme) {
+        if (theme === 'night') theme = 'sky';
+        state.theme = theme;
+        document.body.classList.remove('theme-garden', 'theme-sky', 'theme-ocean', 'theme-space');
+        document.body.classList.add('theme-' + theme);
+        document.querySelectorAll('.theme-btn').forEach(function (btn) {
+          var active = btn.dataset.theme === theme;
+          btn.className = 'theme-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs ' +
+            (active ? 'bg-amber-300 text-slate-900 shadow-[0_2px_0_#1e293b]' : 'bg-white text-slate-700');
+        });
+        var hero = document.getElementById('heroBugIcon');
+        if (hero) {
+          var chars = getActiveThemeCharacters();
+          hero.innerHTML = (chars[1] || chars[0]).svg();
+        }
+      }
+
+      // =====================================================================
+      // 7. MODALS & FULLSCREEN
+      // =====================================================================
+      function openModal(id) {
+        var m = document.getElementById(id);
+        if (m) m.classList.remove('hidden');
+        playPop();
+      }
+      function closeModal(id) {
+        var m = document.getElementById(id);
+        if (m) m.classList.add('hidden');
+      }
+      function showNotice(title, message, icon) {
+        var ni = document.getElementById('noticeIcon');
+        var nt = document.getElementById('noticeTitle');
+        var nm = document.getElementById('noticeMessage');
+        if (ni) ni.textContent = icon || '💡';
+        if (nt) nt.textContent = title || 'Notice';
+        if (nm) nm.textContent = message || '';
+        openModal('modalNotice');
+      }
+
+      document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+        btn.addEventListener('click', function () { closeModal(btn.dataset.closeModal); });
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+        bd.addEventListener('click', function (e) { if (e.target === bd) closeModal(bd.id); });
+      });
+
+      onClick('btnFullscreen', function () {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(function () {
+            showNotice('Fullscreen Unavailable', 'Your browser prevented fullscreen mode.', '⛶');
+          });
+        } else {
+          document.exitFullscreen().catch(function () {});
+        }
+      });
+      document.addEventListener('fullscreenchange', function () {
+        var fi = document.getElementById('fsIcon');
+        if (fi) fi.textContent = document.fullscreenElement ? '🗗' : '⛶';
+      });
+
+      // =====================================================================
+      // 8. SETUP, MY SAVED SETS & WORD MANAGER
+      // =====================================================================
+      function renderMySavedSets() {
+        var listEl = document.getElementById('mySavedSetsList');
+        var badgeEl = document.getElementById('customSetsCountBadge');
+        if (badgeEl) badgeEl.textContent = state.customSavedSets.length + ' saved';
+        if (!listEl) return;
+        if (!state.customSavedSets.length) {
+          listEl.innerHTML = '<div class="text-xs font-semibold text-slate-400 text-center py-1">No custom sets saved yet.</div>';
+          return;
+        }
+        listEl.innerHTML = state.customSavedSets.map(function (s, idx) {
+          var wc = Array.isArray(s.words) ? s.words.length : 0;
+          var sc = Array.isArray(s.sentences) ? s.sentences.length : 0;
+          return '<div class="flex items-center justify-between gap-2 bg-slate-50 border-2 border-slate-200 rounded-xl px-2.5 py-1.5">' +
+            '<div class="min-w-0 flex-1">' +
+            '<div class="text-xs font-extrabold text-slate-800 truncate">' + escapeHtml(s.name || 'Untitled Set') + '</div>' +
+            '<div class="text-[10px] font-bold text-slate-500">' + wc + ' words • ' + sc + ' sentences</div></div>' +
+            '<div class="flex items-center gap-1 shrink-0">' +
+            '<button type="button" data-load-custom="' + idx + '" class="btn-chunky bg-sky-500 hover:bg-sky-600 text-white border border-slate-800 rounded-lg px-2 py-0.5 text-[11px] font-bold">Load</button>' +
+            '<button type="button" data-del-custom="' + idx + '" class="btn-chunky bg-rose-100 hover:bg-rose-200 text-rose-700 border border-slate-800 rounded-lg px-2 py-0.5 text-[11px] font-bold">Delete</button>' +
+            '</div></div>';
+        }).join('');
+
+        listEl.querySelectorAll('[data-load-custom]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var setObj = state.customSavedSets[Number(btn.dataset.loadCustom)];
+            if (!setObj) return;
+            if (Array.isArray(setObj.words) && setObj.words.length) state.words = JSON.parse(JSON.stringify(setObj.words));
+            if (Array.isArray(setObj.sentences) && setObj.sentences.length) state.sentences = setObj.sentences.slice();
+            if (Array.isArray(setObj.pictures) && setObj.pictures.length) state.pictures = JSON.parse(JSON.stringify(setObj.pictures));
+            playPop();
+            renderSetup();
+            showNotice('Set Loaded!', 'Loaded "' + setObj.name + '" (' + state.words.length + ' words).', '💾');
+          });
+        });
+        listEl.querySelectorAll('[data-del-custom]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.customSavedSets.splice(Number(btn.dataset.delCustom), 1);
+            saveCustomSetsToStorage();
+            playPop();
+            renderMySavedSets();
+          });
+        });
+      }
+
+      onClick('btnSaveCurrentSet', function () {
+        var inp = document.getElementById('inputNewSavedSetName');
+        var name = inp ? inp.value.trim() : '';
+        if (!name) return showNotice('Enter a Set Name', 'Type a name first before saving.', '✏️');
+        var newSet = {
+          name: name,
+          words: JSON.parse(JSON.stringify(state.words)),
+          sentences: state.sentences.slice(),
+          pictures: JSON.parse(JSON.stringify(state.pictures)),
+          savedAt: Date.now()
+        };
+        var idx = state.customSavedSets.findIndex(function (s) { return s.name.toLowerCase() === name.toLowerCase(); });
+        if (idx >= 0) state.customSavedSets[idx] = newSet;
+        else state.customSavedSets.unshift(newSet);
+        saveCustomSetsToStorage();
+        if (inp) inp.value = '';
+        playPop();
+        renderMySavedSets();
+        showNotice('Set Saved!', '"' + name + '" saved to My Saved Sets.', '💾');
+      });
+
+      function renderSetup() {
+        document.querySelectorAll('.mode-card').forEach(function (btn) {
+          var active = btn.dataset.mode === state.mode;
+          btn.className = 'mode-card text-left p-3.5 rounded-2xl border-3 transition-all ' +
+            (active ? 'border-slate-800 bg-amber-200 shadow-[0_4px_0_#1e293b] -translate-y-0.5' : 'border-slate-300 bg-slate-50 hover:bg-amber-50');
+        });
+        document.querySelectorAll('.comp-btn').forEach(function (btn) {
+          var active = btn.dataset.comp === state.component;
+          btn.className = 'comp-btn btn-chunky px-3 py-2 rounded-xl border-2 border-slate-800 font-bold text-sm ' +
+            (active ? 'bg-sky-500 text-white shadow-[0_3px_0_#1e293b]' : 'bg-white text-slate-700');
+        });
+        document.querySelectorAll('.rounds-btn').forEach(function (btn) {
+          var active = btn.dataset.rounds === state.roundsSetting;
+          btn.className = 'rounds-btn btn-chunky px-3 py-2 rounded-xl border-2 border-slate-800 font-bold text-sm ' +
+            (active ? 'bg-indigo-600 text-white shadow-[0_3px_0_#1e293b]' : 'bg-white text-slate-700');
+        });
+        document.querySelectorAll('.diff-btn').forEach(function (btn) {
+          var active = btn.dataset.diff === state.difficulty;
+          btn.className = 'diff-btn btn-chunky px-2 py-1.5 rounded-xl border-2 border-slate-800 font-bold text-xs ' +
+            (active ? 'bg-emerald-500 text-white shadow-[0_3px_0_#1e293b]' : 'bg-white text-slate-700');
+        });
+
+        var gcd = document.getElementById('groupCountDisplay');
+        if (gcd) gcd.textContent = String(state.groups.length);
+
+        var gList = document.getElementById('groupsSetupList');
+        if (gList) {
+          gList.innerHTML = state.groups.map(function (g, idx) {
+            return '<div class="flex items-center gap-2 p-2 rounded-xl border-2 border-slate-300 bg-slate-50">' +
+              '<input type="color" data-group-color="' + idx + '" value="' + escapeHtml(g.color.bg || '#3b82f6') + '" class="w-7 h-7 rounded-lg border-2 border-slate-800 shrink-0 cursor-pointer p-0 bg-transparent" />' +
+              '<input type="text" data-group-idx="' + idx + '" value="' + escapeHtml(g.name) + '" class="group-name-input flex-1 min-w-0 bg-transparent font-bold text-sm text-slate-800 outline-none border-b border-transparent focus:border-indigo-500" /></div>';
+          }).join('');
+          gList.querySelectorAll('.group-name-input').forEach(function (inp) {
+            inp.addEventListener('input', function (e) {
+              var i = Number(e.target.dataset.groupIdx);
+              if (state.groups[i]) { state.groups[i].name = e.target.value || ('Group ' + (i + 1)); saveStateToStorage(); renderScoreboardBar(); }
+            });
+          });
+          gList.querySelectorAll('[data-group-color]').forEach(function (inp) {
+            inp.addEventListener('input', function (e) {
+              var i = Number(e.target.dataset.groupColor);
+              var hex = e.target.value;
+              if (state.groups[i]) { state.groups[i].color = { name: hex, bg: hex, light: hex + '22', text: '#0f172a' }; saveStateToStorage(); renderScoreboardBar(); }
+            });
+          });
+        }
+
+        var swc = document.getElementById('setupWordCount');
+        var ssc = document.getElementById('setupSentenceCount');
+        var spc = document.getElementById('setupPictureCount');
+        if (swc) swc.textContent = String(state.words.length);
+        if (ssc) ssc.textContent = String(state.sentences.length);
+        if (spc) spc.textContent = String(state.pictures.length);
+
+        var cb = document.getElementById('chkBonusBugs');
+        var cd = document.getElementById('chkDualTarget');
+        var cm = document.getElementById('chkMinimalPairs');
+        var cs = document.getElementById('chkShuffleDeck');
+        var st = document.getElementById('selectTimerSeconds');
+        var sm = document.getElementById('selectScoringMode');
+        if (cb) cb.checked = state.bonusBugs;
+        if (cd) cd.checked = state.dualTarget;
+        if (cm) cm.checked = state.minimalPairsMode;
+        if (cs) cs.checked = state.shuffleDeck;
+        if (st) st.value = String(state.timerSeconds);
+        if (sm) sm.value = state.scoringMode;
+
+        renderMySavedSets();
+        applyTheme(state.theme);
+        saveStateToStorage();
+      }
+
+      document.querySelectorAll('.mode-card').forEach(function (b) { b.addEventListener('click', function () { state.mode = b.dataset.mode; playPop(); renderSetup(); }); });
+      document.querySelectorAll('.comp-btn').forEach(function (b) { b.addEventListener('click', function () { state.component = b.dataset.comp; playPop(); renderSetup(); }); });
+      document.querySelectorAll('.rounds-btn').forEach(function (b) { b.addEventListener('click', function () { state.roundsSetting = b.dataset.rounds; playPop(); renderSetup(); }); });
+      document.querySelectorAll('.diff-btn').forEach(function (b) { b.addEventListener('click', function () { state.difficulty = b.dataset.diff; playPop(); renderSetup(); }); });
+      document.querySelectorAll('.theme-btn').forEach(function (b) { b.addEventListener('click', function () { applyTheme(b.dataset.theme); playPop(); saveStateToStorage(); }); });
+
+      onEvent('chkBonusBugs', 'change', function (e) { state.bonusBugs = e.target.checked; saveStateToStorage(); });
+      onEvent('chkDualTarget', 'change', function (e) { state.dualTarget = e.target.checked; saveStateToStorage(); });
+      onEvent('chkMinimalPairs', 'change', function (e) { state.minimalPairsMode = e.target.checked; saveStateToStorage(); });
+      onEvent('chkShuffleDeck', 'change', function (e) { state.shuffleDeck = e.target.checked; saveStateToStorage(); });
+      onEvent('selectTimerSeconds', 'change', function (e) { state.timerSeconds = Number(e.target.value); saveStateToStorage(); });
+      onEvent('selectScoringMode', 'change', function (e) { state.scoringMode = e.target.value; saveStateToStorage(); });
+
+      document.querySelectorAll('.preset-pack-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pack = PRESET_PACKS[btn.dataset.preset];
+          if (!pack) return;
+          state.words = JSON.parse(JSON.stringify(pack.words));
+          state.sentences = pack.sentences.slice();
+          playPop();
+          renderSetup();
+          showNotice('Preset Loaded!', 'Loaded "' + pack.name + '" (' + pack.words.length + ' words).', '📦');
+        });
+      });
+
+      onClick('btnAddGroup', function () {
+        if (state.groups.length >= 6) return showNotice('Maximum Reached', 'You can have up to 6 groups!', '👥');
+        var idx = state.groups.length;
+        state.groups.push({ id: idx + 1, name: 'Group ' + (idx + 1), score: 0, color: GROUP_COLORS[idx % GROUP_COLORS.length] });
+        playPop(); renderSetup(); renderScoreboardBar();
+      });
+      onClick('btnRemoveGroup', function () {
+        if (state.groups.length <= 2) return showNotice('Minimum Required', 'You need at least 2 groups to play!', '👥');
+        state.groups.pop(); playPop(); renderSetup(); renderScoreboardBar();
+      });
+
+      function renderWordManager() {
+        var wpList = document.getElementById('wordPairsList');
+        if (wpList) {
+          wpList.innerHTML = state.words.map(function (item, i) {
+            return '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-1.5 text-sm font-bold">' +
+              '<span>✅ <span class="text-emerald-800">' + escapeHtml(item.word) + '</span> <span class="text-slate-400 mx-1">vs</span> ❌ <span class="text-rose-700">' + escapeHtml(item.distractor) + '</span></span>' +
+              '<div class="flex items-center gap-1.5">' +
+              '<label class="cursor-pointer text-xs bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 rounded-lg px-2 py-0.5 font-bold">' + (item.audio ? '🎵 Audio ✓' : '🎤 Audio') +
+              '<input type="file" accept="audio/*" data-audio-word="' + i + '" class="hidden" /></label>' +
+              '<button type="button" data-del-word="' + i + '" class="text-rose-500 hover:text-rose-700 font-extrabold px-2">✕</button></div></div>';
+          }).join('');
+          wpList.querySelectorAll('[data-audio-word]').forEach(function (inp) {
+            inp.addEventListener('change', function (e) {
+              var idx = Number(e.target.dataset.audioWord);
+              var file = e.target.files && e.target.files[0];
+              if (!file || !state.words[idx]) return;
+              var reader = new FileReader();
+              reader.onload = function () { state.words[idx].audio = reader.result; saveStateToStorage(); renderWordManager(); };
+              reader.readAsDataURL(file);
+            });
+          });
+          wpList.querySelectorAll('[data-del-word]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (state.words.length <= 1) return showNotice('Keep 1 Word', 'You need at least 1 word pair!', '📝');
+              state.words.splice(Number(btn.dataset.delWord), 1); renderWordManager(); renderSetup();
+            });
+          });
+        }
+        var sList = document.getElementById('sentencesList');
+        if (sList) {
+          sList.innerHTML = state.sentences.map(function (s, i) {
+            return '<div class="flex items-center justify-between gap-2 bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-1.5 text-sm font-semibold"><span>' + escapeHtml(s) + '</span><button type="button" data-del-sent="' + i + '" class="text-rose-500 font-extrabold px-2">✕</button></div>';
+          }).join('');
+          sList.querySelectorAll('[data-del-sent]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (state.sentences.length <= 3) return showNotice('Keep 3 Sentences', 'Need at least 3 sentences.', '📖');
+              state.sentences.splice(Number(btn.dataset.delSent), 1); renderWordManager(); renderSetup();
+            });
+          });
+        }
+        var pList = document.getElementById('picturesList');
+        if (pList) {
+          pList.innerHTML = state.pictures.map(function (p, i) {
+            return '<div class="relative bg-slate-50 border-2 border-slate-200 rounded-xl p-2 flex flex-col items-center justify-center text-center">' +
+              '<button type="button" data-del-pic="' + i + '" class="absolute top-1 right-1 text-xs text-rose-500 font-extrabold">✕</button>' +
+              '<div class="text-3xl mb-1">' + escapeHtml(p.value) + '</div><span class="text-xs font-bold text-slate-600 truncate w-full">' + escapeHtml(p.label || '') + '</span></div>';
+          }).join('');
+          pList.querySelectorAll('[data-del-pic]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              if (state.pictures.length <= 3) return showNotice('Keep 3 Pictures', 'Need at least 3 pictures.', '🖼️');
+              state.pictures.splice(Number(btn.dataset.delPic), 1); renderWordManager(); renderSetup();
+            });
+          });
+        }
+      }
+
+      document.querySelectorAll('.wtab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.wtab-btn').forEach(function (b) { b.className = 'wtab-btn btn-chunky bg-slate-100 border-2 border-slate-800 rounded-xl px-4 py-1.5 font-bold text-sm'; });
+          btn.className = 'wtab-btn btn-chunky bg-amber-300 border-2 border-slate-800 rounded-xl px-4 py-1.5 font-bold text-sm';
+          document.querySelectorAll('.wtab-panel').forEach(function (p) { p.classList.add('hidden'); });
+          var panel = document.getElementById('wtab-' + btn.dataset.wtab);
+          if (panel) panel.classList.remove('hidden');
+        });
+      });
+
+      onClick('btnAddWordPair', function () {
+        var iw = document.getElementById('inputNewWord');
+        var id = document.getElementById('inputNewDistractor');
+        var w = iw ? iw.value.trim() : '';
+        if (!w) return;
+        state.words.push({ word: w, distractor: (id && id.value.trim()) ? id.value.trim() : (w + 's') });
+        if (iw) iw.value = ''; if (id) id.value = '';
+        playPop(); renderWordManager(); renderSetup();
+      });
+      onClick('btnAddSentence', function () {
+        var inp = document.getElementById('inputNewSentence');
+        if (!inp || !inp.value.trim()) return;
+        state.sentences.push(inp.value.trim()); inp.value = '';
+        playPop(); renderWordManager(); renderSetup();
+      });
+      onClick('btnAddPicture', function () {
+        var iv = document.getElementById('inputNewPictureVal');
+        var il = document.getElementById('inputNewPictureLabel');
+        if (!iv || !iv.value.trim()) return;
+        state.pictures.push({ value: iv.value.trim(), label: il ? il.value.trim() : '' });
+        iv.value = ''; if (il) il.value = '';
+        playPop(); renderWordManager(); renderSetup();
+      });
+      onClick('btnAskResetDefaults', function () { openModal('modalConfirmReset'); });
+      onClick('btnConfirmResetYes', function () {
+        state.words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+        state.sentences = DEFAULT_SENTENCES.slice();
+        state.pictures = JSON.parse(JSON.stringify(DEFAULT_PICTURES));
+        closeModal('modalConfirmReset'); playPop(); renderWordManager(); renderSetup();
+      });
+
+      // =====================================================================
+      // 9. GAMEPLAY ENGINE
+      // =====================================================================
+      function fisherYatesShuffle(arr) {
+        var copy = arr.slice();
+        for (var i = copy.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function showPhase(phaseId) {
+        ['phaseIntro', 'phaseSwarm', 'phaseAnswer', 'phaseVictory'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.classList.toggle('hidden', id !== phaseId);
+        });
+      }
+
+      function startGame() {
+        playPop();
+        state.groups.forEach(function (g) { g.score = 0; });
+        state.currentRound = 1;
+        state.accuracyLog = [];
+        state.roundWords = state.shuffleDeck ? fisherYatesShuffle(state.words) : state.words.slice();
+        state.roundSentences = state.shuffleDeck ? fisherYatesShuffle(state.sentences) : state.sentences.slice();
+        document.getElementById('screenSetup').classList.add('hidden');
+        document.getElementById('screenGame').classList.remove('hidden');
+        document.getElementById('gameBadges').classList.remove('hidden');
+        document.getElementById('btnEndGameEarly').classList.remove('hidden');
+        saveActiveSession();
+        renderScoreboardBar();
+        setupRound(state.currentRound);
+      }
+
+      function backToSetup() {
+        stopSwarmAnimation();
+        stopAnswerTimer();
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        document.getElementById('screenGame').classList.add('hidden');
+        document.getElementById('screenSetup').classList.remove('hidden');
+        document.getElementById('gameBadges').classList.add('hidden');
+        document.getElementById('btnEndGameEarly').classList.add('hidden');
+        renderSetup();
+      }
+
+      function getRoundCounts(roundNum, diff) {
+        var capped = Math.min(roundNum, 12);
+        var minBase = diff === 'easy' ? 4 : diff === 'expert' ? 10 : diff === 'hard' ? 8 : 5;
+        var maxBase = diff === 'easy' ? 8 : diff === 'expert' ? 16 : diff === 'hard' ? 14 : 11;
+        var step = diff === 'easy' ? 1.1 : diff === 'expert' ? 2.6 : diff === 'hard' ? 2.1 : 1.6;
+        var minTarget = minBase + Math.floor((capped - 1) * step);
+        var maxTarget = maxBase + Math.floor((capped - 1) * step);
+        var target = Math.max(4, minTarget + Math.floor(Math.random() * (maxTarget - minTarget + 1)));
+        var ratio = diff === 'easy' ? 0.25 : diff === 'expert' ? 0.6 : diff === 'hard' ? 0.5 : 0.35;
+        return { target: target, distractor: Math.max(1, Math.round(target * ratio)) };
+      }
+
+      function setupRound(roundNum) {
+        stopSwarmAnimation();
+        state.answerRevealed = false;
+        state.isReviewMode = false;
+        state.awardedGroupsThisRound.clear();
+        state.isPaused = false;
+        state.speedMultiplier = 1;
+
+        var bp = document.getElementById('btnPauseSwarm');
+        var bs = document.getElementById('btnSpeedSwarm');
+        if (bp) bp.textContent = '⏸ Pause';
+        if (bs) bs.textContent = '⏩ 1x';
+
+        var wordDeck = (state.roundWords && state.roundWords.length) ? state.roundWords : state.words;
+        state.currentWordObj = wordDeck[(roundNum - 1) % wordDeck.length];
+        state.secondTargetWord = (state.dualTarget && wordDeck.length > 1) ? wordDeck[roundNum % wordDeck.length].word : null;
+        var themeChars = getActiveThemeCharacters();
+        state.currentBugType = themeChars[(roundNum - 1) % themeChars.length];
+
+        var counts = getRoundCounts(roundNum, state.difficulty);
+        state.targetCount = counts.target;
+        state.distractorCount = counts.distractor;
+        state.roundPoints = state.scoringMode === 'fixed1' ? 1 : (state.targetCount + (state.bonusBugs ? 2 : 0));
+
+        var spawn = [];
+        for (var i = 0; i < state.targetCount; i++) {
+          var useSecond = state.secondTargetWord && (i % 2 === 1);
+          spawn.push({ text: useSecond ? state.secondTargetWord : state.currentWordObj.word, isTarget: true, bugKind: 'normal' });
+        }
+        for (var j = 0; j < state.distractorCount; j++) {
+          var distWord = state.minimalPairsMode ? state.currentWordObj.distractor : (state.currentWordObj.distractor || (state.currentWordObj.word + 's'));
+          spawn.push({ text: distWord, isTarget: false, bugKind: 'normal' });
+        }
+        if (state.bonusBugs) {
+          spawn.push({ text: state.currentWordObj.word + ' (+2)', isTarget: true, bugKind: 'golden' });
+          spawn.push({ text: state.currentWordObj.distractor, isTarget: false, bugKind: 'shadow' });
+        }
+        state.spawnList = spawn.sort(function () { return Math.random() - 0.5; });
+
+        var rb = document.getElementById('roundBadge');
+        var mb = document.getElementById('modeBadge');
+        var cb = document.getElementById('compBadge');
+        if (rb) rb.textContent = state.roundsSetting === '11' ? ('Round ' + roundNum + ' / 11') : ('Round ' + roundNum + ' / ∞');
+        var modeNames = { write: 'Read + Write', read: 'Read + Read', say: 'Read + Say', guess: 'Read + Guess' };
+        if (mb) mb.textContent = modeNames[state.mode] || 'Read + Write';
+        if (cb) cb.textContent = state.component === 'listening' ? '👂 Listening' : '👀 Reading';
+
+        showPhase('phaseIntro');
+        document.getElementById('introRoundLabel').textContent = 'Round ' + roundNum;
+        document.getElementById('introBugName').textContent = state.currentBugType.name;
+        document.getElementById('countdownDisplay').classList.add('hidden');
+        document.getElementById('btnStartSwarm').classList.remove('hidden');
+
+        var targetLabel = state.secondTargetWord ? (state.currentWordObj.word + ' + ' + state.secondTargetWord) : state.currentWordObj.word;
+        if (state.component === 'reading') {
+          document.getElementById('introReadingView').classList.remove('hidden');
+          document.getElementById('introListeningView').classList.add('hidden');
+          document.getElementById('introTargetWord').textContent = targetLabel;
+        } else {
+          document.getElementById('introReadingView').classList.add('hidden');
+          document.getElementById('introListeningView').classList.remove('hidden');
+          var pwd = document.getElementById('peekWordDisplay');
+          pwd.classList.add('hidden');
+          pwd.textContent = targetLabel;
+          setTimeout(function () { speakWord(state.currentWordObj.word, state.currentWordObj.audio || null); }, 300);
+        }
+        saveActiveSession();
+      }
+
+      function launchIntroCountdown() {
+        var cd = document.getElementById('countdownDisplay');
+        var btn = document.getElementById('btnStartSwarm');
+        playPop();
+        btn.classList.add('hidden');
+        cd.classList.remove('hidden');
+        var count = 3;
+        cd.textContent = String(count);
+        var timer = setInterval(function () {
+          count--;
+          if (count > 0) { cd.textContent = String(count); playPop(); }
+          else { clearInterval(timer); cd.classList.add('hidden'); startSwarmFlight(false); }
+        }, 650);
+      }
+
+      function startSwarmFlight(slowMoReview) {
+        stopSwarmAnimation();
+        state.isReviewMode = Boolean(slowMoReview || state.answerRevealed);
+        showPhase('phaseSwarm');
+        startSoundtrack();
+        var stage = document.getElementById('swarmStage');
+        stage.innerHTML = '';
+        state.activeBugs = [];
+        state.swarmElapsed = 0;
+        state.swarmNextIndex = 0;
+        state.isPaused = false;
+
+        var lastTime = performance.now();
+        var baseInterval = (state.difficulty === 'easy' ? 760 : state.difficulty === 'expert' ? 320 : state.difficulty === 'hard' ? 390 : 540) * (slowMoReview ? 1.55 : 1);
+        var baseSpeed = (state.difficulty === 'easy' ? 190 : state.difficulty === 'expert' ? 360 : state.difficulty === 'hard' ? 305 : 245) * (slowMoReview ? 0.55 : 1);
+
+        function loop(now) {
+          var dt = Math.min(0.05, (now - lastTime) / 1000) * (state.isPaused ? 0 : state.speedMultiplier);
+          lastTime = now;
+          var stageW = stage.clientWidth || window.innerWidth;
+          var stageH = Math.max(300, stage.clientHeight || (window.innerHeight - 180));
+
+          if (!state.isPaused) {
+            state.swarmElapsed += dt * 1000;
+            while (state.swarmNextIndex < state.spawnList.length && state.swarmElapsed >= state.swarmNextIndex * baseInterval) {
+              var item = state.spawnList[state.swarmNextIndex];
+              var el = document.createElement('div');
+              el.className = 'flying-bug';
+              if (slowMoReview) el.classList.add(item.isTarget ? 'review-target' : 'review-distractor');
+              if (item.bugKind === 'golden') el.classList.add('golden-bee-glow');
+              if (item.bugKind === 'shadow') el.classList.add('shadow-bug-tint');
+
+              var goRight = Math.random() > 0.5;
+              var laneY = 48 + Math.random() * (stageH - 170);
+              var speed = baseSpeed * (0.85 + Math.random() * 0.35);
+              var themeChars = getActiveThemeCharacters();
+              var bugSvg = item.bugKind === 'golden' ? (themeChars[0] || BUG_TYPES[1]).svg() : state.currentBugType.svg();
+              el.innerHTML =
+                '<div class="bug-bob" style="' + (goRight ? 'flex-direction: row-reverse;' : '') + '">' +
+                '<div style="' + (goRight ? 'transform: scaleX(-1);' : '') + '">' + bugSvg + '</div>' +
+                '<div class="word-banner text-lg sm:text-2xl">' + escapeHtml(item.text) + '</div></div>';
+              stage.appendChild(el);
+              var startX = goRight ? -240 : stageW + 60;
+              el.style.transform = 'translate3d(' + startX + 'px, ' + laneY + 'px, 0)';
+              state.activeBugs.push({ el: el, x: startX, y: laneY, vx: goRight ? speed : -speed, goRight: goRight, bugKind: item.bugKind, flipped: false });
+              state.swarmNextIndex++;
+            }
+
+            for (var i = state.activeBugs.length - 1; i >= 0; i--) {
+              var b = state.activeBugs[i];
+              if (b.bugKind === 'shadow' && !b.flipped && b.x > stageW * 0.42 && b.x < stageW * 0.58) {
+                b.y += (Math.random() > 0.5 ? 55 : -55); b.flipped = true;
+              }
+              b.x += b.vx * dt;
+              b.el.style.transform = 'translate3d(' + b.x + 'px, ' + b.y + 'px, 0)';
+              if ((b.goRight && b.x > stageW + 300) || (!b.goRight && b.x < -340)) {
+                b.el.remove(); state.activeBugs.splice(i, 1);
+              }
+            }
+
+            var bar = document.getElementById('swarmProgressBar');
+            if (bar) {
+              var pct = Math.min(100, Math.round(((state.swarmNextIndex - state.activeBugs.length * 0.5) / Math.max(1, state.spawnList.length)) * 100));
+              bar.style.width = Math.max(0, pct) + '%';
+            }
+
+            if (state.swarmNextIndex >= state.spawnList.length && state.activeBugs.length === 0) {
+              stopSwarmAnimation();
+              if (state.isReviewMode && state.answerRevealed) showPhase('phaseAnswer');
+              else showAnswerPhase();
+              return;
+            }
+          }
+          state.swarmRafId = requestAnimationFrame(loop);
+        }
+        state.swarmRafId = requestAnimationFrame(loop);
+      }
+
+      function stopSwarmAnimation() {
+        if (state.swarmRafId) { cancelAnimationFrame(state.swarmRafId); state.swarmRafId = null; }
+        stopSoundtrack();
+      }
+
+      // =====================================================================
+      // 10. ANSWER, SCORING, SCOREBOARD & VICTORY
+      // =====================================================================
+      function showAnswerPhase() {
+        showPhase('phaseAnswer');
+        state.answerRevealed = false;
+        resetAnswerTimer();
+        document.getElementById('btnRevealAnswer').classList.remove('hidden');
+        document.getElementById('btnSlowMoReview').classList.add('hidden');
+        document.getElementById('pointsBadge').classList.add('hidden');
+        document.getElementById('groupAwardPanel').classList.add('hidden');
+        document.getElementById('btnNextRound').classList.add('hidden');
+        document.getElementById('listeningRevealWord').classList.add('hidden');
+
+        var promptEl = document.getElementById('taskPromptText');
+        var grid = document.getElementById('answerOptionsGrid');
+        if (state.mode === 'guess') {
+          promptEl.textContent = 'Write your guess down on your worksheet!';
+          grid.className = 'flex items-center justify-center py-6';
+          grid.innerHTML = '<div id="guessRevealBox" class="bg-purple-50 border-4 border-dashed border-purple-400 rounded-3xl px-12 py-10 text-center min-w-[260px]"><div class="font-display font-bold text-7xl sm:text-8xl text-purple-400">?</div><div class="font-bold text-purple-700 mt-2">Ready to reveal?</div></div>';
+        } else {
+          var c = state.targetCount;
+          var choices = [c - 1, c, c + 1].filter(function (n) { return n >= 1; });
+          if (choices.length < 3) choices.push(c + 2);
+          var shuffled = choices.sort(function () { return Math.random() - 0.5; });
+          grid.className = 'grid grid-cols-1 md:grid-cols-3 gap-4';
+          if (state.mode === 'write' || state.mode === 'read') {
+            promptEl.textContent = state.mode === 'write' ? 'Write the sentence next to your answer.' : 'Stand up and read your sentence!';
+            var baseSents = (state.roundSentences && state.roundSentences.length) ? state.roundSentences : state.sentences;
+            var sentPool = state.shuffleDeck ? fisherYatesShuffle(baseSents) : baseSents;
+            grid.innerHTML = shuffled.map(function (num, i) {
+              return '<div data-choice-num="' + num + '" class="answer-card bg-white border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_#1e293b] flex flex-col items-center text-center transition-all">' +
+                '<div class="font-display font-bold text-6xl text-indigo-700 leading-none mb-3">' + num + '</div>' +
+                '<p class="font-bold text-slate-700 text-base sm:text-lg leading-snug">' + escapeHtml(sentPool[i % sentPool.length]) + '</p></div>';
+            }).join('');
+          } else {
+            promptEl.textContent = 'Say a sentence based on the picture above your answer!';
+            var picPool = state.pictures.slice().sort(function () { return Math.random() - 0.5; });
+            grid.innerHTML = shuffled.map(function (num, i) {
+              var p = picPool[i % picPool.length];
+              return '<div data-choice-num="' + num + '" class="answer-card bg-white border-4 border-slate-800 rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_#1e293b] flex flex-col items-center text-center transition-all">' +
+                '<div class="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center bg-sky-50 border-2 border-sky-200 rounded-2xl mb-3 text-6xl">' + escapeHtml(p.value) + '</div>' +
+                '<div class="font-display font-bold text-6xl text-emerald-700 leading-none">' + num + '</div></div>';
+            }).join('');
+          }
+        }
+      }
+
+      function toggleAwardGroup(gid) {
+        var group = state.groups.find(function (g) { return g.id === gid; });
+        var btn = document.querySelector('[data-award-gid="' + gid + '"]');
+        if (!group) return;
+        if (state.awardedGroupsThisRound.has(gid)) {
+          state.awardedGroupsThisRound.delete(gid);
+          group.score = Math.max(0, group.score - state.roundPoints);
+          if (btn) { btn.classList.remove('bg-emerald-200'); btn.classList.add('bg-white'); var chk = btn.querySelector('.award-check'); if (chk) chk.classList.add('hidden'); }
+        } else {
+          state.awardedGroupsThisRound.add(gid);
+          group.score += state.roundPoints;
+          if (btn) { btn.classList.add('bg-emerald-200'); btn.classList.remove('bg-white'); var chk2 = btn.querySelector('.award-check'); if (chk2) chk2.classList.remove('hidden'); }
+          playPop();
+        }
+        renderScoreboardBar();
+        saveActiveSession();
+      }
+
+      function revealAnswer() {
+        if (state.answerRevealed) return;
+        state.answerRevealed = true;
+        stopAnswerTimer();
+        playChime();
+        launchConfetti(60);
+
+        document.getElementById('btnRevealAnswer').classList.add('hidden');
+        document.getElementById('btnSlowMoReview').classList.remove('hidden');
+        var pb = document.getElementById('pointsBadge');
+        pb.textContent = '+' + state.roundPoints + ' pts!';
+        pb.classList.remove('hidden');
+
+        if (state.component === 'listening') {
+          document.getElementById('listeningRevealWordText').textContent = state.currentWordObj.word;
+          document.getElementById('listeningRevealWord').classList.remove('hidden');
+        }
+
+        if (state.mode === 'guess') {
+          var box = document.getElementById('guessRevealBox');
+          if (box) {
+            box.className = 'answer-correct border-4 rounded-3xl px-14 py-10 text-center min-w-[260px]';
+            box.innerHTML = '<div class="font-display font-bold text-8xl text-emerald-900 leading-none">' + state.targetCount + '</div><div class="font-display font-bold text-2xl text-emerald-800 mt-2">Correct Answer!</div>';
+          }
+        } else {
+          document.querySelectorAll('.answer-card').forEach(function (card) {
+            if (Number(card.dataset.choiceNum) === state.targetCount) card.classList.add('answer-correct');
+            else card.classList.add('answer-dim');
+          });
+        }
+
+        document.getElementById('awardPtsValue').textContent = '+' + state.roundPoints;
+        var gab = document.getElementById('groupAwardButtons');
+        gab.innerHTML = state.groups.map(function (g) {
+          return '<button type="button" data-award-gid="' + g.id + '" class="award-gbtn btn-chunky px-4 py-2 rounded-2xl border-3 border-slate-800 font-display font-bold text-base shadow-[0_3px_0_#1e293b] flex items-center gap-2 bg-white text-slate-900">' +
+            '<span class="w-4 h-4 rounded-full border border-slate-800" style="background:' + g.color.bg + '"></span>' +
+            '<span>' + escapeHtml(g.name) + '</span><span class="award-check text-emerald-600 hidden">✓ +' + state.roundPoints + '</span></button>';
+        }).join('');
+        gab.querySelectorAll('[data-award-gid]').forEach(function (btn) {
+          btn.addEventListener('click', function () { toggleAwardGroup(Number(btn.dataset.awardGid)); });
+        });
+
+        document.getElementById('groupAwardPanel').classList.remove('hidden');
+        var nextBtn = document.getElementById('btnNextRound');
+        nextBtn.textContent = (state.roundsSetting === '11' && state.currentRound >= 11) ? '🏆 See Final Results!' : 'Next Round →';
+        nextBtn.classList.remove('hidden');
+      }
+
+      function renderScoreboardBar() {
+        var bar = document.getElementById('scoreboardBar');
+        if (!bar) return;
+        bar.innerHTML = state.groups.map(function (g) {
+          return '<button type="button" data-sb-gid="' + g.id + '" class="btn-chunky flex items-center gap-2 px-3 py-1.5 rounded-2xl border-2 border-slate-800 shadow-[0_3px_0_#1e293b] font-display font-bold text-sm sm:text-base" style="background:' + g.color.light + '; color:' + g.color.text + '">' +
+            '<span class="w-3.5 h-3.5 rounded-full border border-slate-800" style="background:' + g.color.bg + '"></span>' +
+            '<span class="truncate max-w-[110px]">' + escapeHtml(g.name) + '</span>' +
+            '<span class="bg-white/90 text-slate-900 px-2 py-0.5 rounded-lg border border-slate-300 text-sm font-extrabold">' + g.score + '</span></button>';
+        }).join('');
+        bar.querySelectorAll('[data-sb-gid]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.adjustingGroupId = Number(btn.dataset.sbGid);
+            var g = state.groups.find(function (x) { return x.id === state.adjustingGroupId; });
+            if (!g) return;
+            document.getElementById('scoreAdjustTitle').textContent = 'Adjust ' + g.name;
+            document.getElementById('scoreAdjustCurrent').textContent = String(g.score);
+            openModal('modalScoreAdjust');
+          });
+        });
+      }
+
+      function showVictoryScreen() {
+        stopSwarmAnimation();
+        stopAnswerTimer();
+        clearActiveSession();
+        showPhase('phaseVictory');
+        playFanfare();
+        launchConfetti(140);
+
+        var sorted = state.groups.slice().sort(function (a, b) { return b.score - a.score; });
+        var topScore = sorted[0].score;
+        var winners = sorted.filter(function (g) { return g.score === topScore; });
+        document.getElementById('winnerAnnouncement').textContent = winners.length === 1
+          ? ('Winner: ' + winners[0].name + ' with ' + topScore + ' points!')
+          : ("It's a tie! " + winners.map(function (w) { return w.name; }).join(' & ') + ' (' + topScore + ' pts)');
+
+        var order = [];
+        if (sorted[1]) order.push({ g: sorted[1], place: 2, height: 'h-24', medal: '🥈' });
+        if (sorted[0]) order.push({ g: sorted[0], place: 1, height: 'h-32', medal: '🥇' });
+        if (sorted[2]) order.push({ g: sorted[2], place: 3, height: 'h-20', medal: '🥉' });
+        document.getElementById('victoryPodium').innerHTML = order.map(function (item) {
+          return '<div class="podium-step flex flex-col items-center w-24 sm:w-32"><div class="text-2xl sm:text-3xl mb-1">' + item.medal + '</div>' +
+            '<div class="font-display font-bold text-xs sm:text-sm text-slate-900 truncate w-full text-center mb-1">' + escapeHtml(item.g.name) + '</div>' +
+            '<div class="w-full ' + item.height + ' rounded-t-2xl border-4 border-slate-800 shadow-[0_4px_0_#1e293b] flex flex-col items-center justify-center text-white font-display font-bold" style="background:' + item.g.color.bg + '">' +
+            '<span class="text-lg sm:text-2xl">#' + item.place + '</span><span class="text-xs bg-black/20 px-2 rounded-full mt-0.5">' + item.g.score + ' pts</span></div></div>';
+        }).join('');
+
+        document.getElementById('victoryLeaderboard').innerHTML = sorted.map(function (g, i) {
+          var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : ('#' + (i + 1));
+          return '<div class="p-4 rounded-2xl border-3 border-slate-800 shadow-[0_4px_0_#1e293b] flex items-center justify-between" style="background:' + g.color.light + '; color:' + g.color.text + '">' +
+            '<div class="flex items-center gap-2 font-display font-bold text-xl"><span>' + medal + '</span><span>' + escapeHtml(g.name) + '</span></div>' +
+            '<div class="font-display font-bold text-2xl bg-white px-3 py-1 rounded-xl border-2 border-slate-800 text-slate-900">' + g.score + ' pts</div></div>';
+        }).join('');
+
+        var logSec = document.getElementById('accuracyLogSection');
+        var logBody = document.getElementById('accuracyLogBody');
+        if (state.accuracyLog.length > 0) {
+          logSec.classList.remove('hidden');
+          logBody.innerHTML = state.accuracyLog.map(function (row) {
+            return '<tr class="border-b border-slate-200"><td class="py-1.5 px-2 font-bold">R' + row.round + '</td><td class="py-1.5 px-2 font-semibold">' + escapeHtml(row.word) + '</td><td class="py-1.5 px-2 text-center font-bold">' + row.count + '</td><td class="py-1.5 px-2 text-xs">' + (row.correctGroups.length ? escapeHtml(row.correctGroups.join(', ')) : 'None') + '</td><td class="py-1.5 px-2 text-right font-extrabold">' + row.pct + '%</td></tr>';
+          }).join('');
+        } else {
+          logSec.classList.add('hidden');
+        }
+      }
+
+      // =====================================================================
+      // 11. FIREBASE v10 & LIVE QR
+      // =====================================================================
+      var DEFAULT_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAfa-kAYjCuZjq2ArXK5KABjyMN9-gNMxE",
+        authDomain: "swarm-game-c4f6b.firebaseapp.com",
+        projectId: "swarm-game-c4f6b",
+        storageBucket: "swarm-game-c4f6b.firebasestorage.app",
+        messagingSenderId: "1020820631604",
+        appId: "1:1020820631604:web:a53b450203261df759da61"
+      };
+      var fbDb = null;
+      var FB_CONFIG_KEY = 'swarm_firebase_config_v1';
+
+      function initFirebase(cfg) {
+        var badge = document.getElementById('firebaseStatusBadge');
+        try {
+          if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore) {
+            if (badge) { badge.textContent = 'Offline (local save active)'; badge.className = 'text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-300'; }
+            return false;
+          }
+          var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+          fbDb = firebase.firestore(app);
+          if (badge) { badge.textContent = 'Connected ✓'; badge.className = 'text-xs font-bold px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300'; }
+          return true;
+        } catch (err) {
+          if (badge) { badge.textContent = 'Connection Error'; badge.className = 'text-xs font-bold px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-800 border border-rose-300'; }
+          return false;
+        }
+      }
+
+      function renderLiveClassModal() {
+        document.getElementById('liveRoomCodeDisplay').textContent = state.roomCode;
+        var baseUrl = window.location.href.split('?')[0].split('#')[0];
+        var joinUrl = baseUrl + '?join=' + encodeURIComponent(state.roomCode);
+        document.getElementById('liveJoinUrlText').innerHTML = '<a href="' + escapeHtml(joinUrl) + '" target="_blank" class="underline">' + escapeHtml(joinUrl) + '</a>';
+
+        var qrBox = document.getElementById('qrCodeCanvasBox');
+        qrBox.innerHTML = '';
+        var rendered = false;
+        try {
+          if (typeof QRCode !== 'undefined') {
+            new QRCode(qrBox, { text: joinUrl, width: 148, height: 148 });
+            rendered = true;
+          }
+        } catch (e) { rendered = false; }
+        if (!rendered) {
+          var img = document.createElement('img');
+          img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(joinUrl);
+          img.alt = 'QR Code';
+          img.className = 'w-[148px] h-[148px] rounded-lg';
+          qrBox.appendChild(img);
+        }
+
+        var isSpec = state.liveAccessMode === 'specific';
+        document.getElementById('btnLiveModeOpen').className = 'btn-chunky flex-1 border-2 border-slate-800 rounded-xl py-1.5 text-xs font-bold ' + (isSpec ? 'bg-white text-slate-700' : 'bg-emerald-500 text-white');
+        document.getElementById('btnLiveModeSpecific').className = 'btn-chunky flex-1 border-2 border-slate-800 rounded-xl py-1.5 text-xs font-bold ' + (isSpec ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700');
+        document.getElementById('specificClassPanel').classList.toggle('hidden', !isSpec);
+
+        var sel = document.getElementById('selectActiveClass');
+        sel.innerHTML = state.classes.length
+          ? state.classes.map(function (c) { return '<option value="' + escapeHtml(c.name) + '"' + (c.name === state.activeClassName ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>'; }).join('')
+          : '<option value="">No classes saved yet</option>';
+      }
+
+      async function refreshLiveAnswers() {
+        var key = 'swarm_answers_' + state.roomCode;
+        var list = [];
+        try { var raw = localStorage.getItem(key); if (raw) list = JSON.parse(raw); } catch (e) {}
+        if (fbDb) {
+          try {
+            var snap = await fbDb.collection('swarm_rooms').doc(state.roomCode).collection('answers').get();
+            var fbList = [];
+            snap.forEach(function (d) { fbList.push(d.data()); });
+            if (fbList.length) list = fbList;
+          } catch (e) {}
+        }
+        state.liveAnswers = Array.isArray(list) ? list : [];
+        document.getElementById('liveAnswersCount').textContent = String(state.liveAnswers.length);
+        document.getElementById('answerLiveCountBadge').textContent = String(state.liveAnswers.length);
+        var el = document.getElementById('liveAnswersList');
+        el.innerHTML = state.liveAnswers.length
+          ? state.liveAnswers.map(function (a) { return '<div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5"><span>👤 ' + escapeHtml(a.studentName) + '</span><span class="font-display text-base text-indigo-700">' + escapeHtml(a.answer) + '</span></div>'; }).join('')
+          : '<div class="text-slate-400">No student answers submitted yet.</div>';
+      }
+
+      // =====================================================================
+      // 12. EVENT BINDINGS & INIT
+      // =====================================================================
+      onClick('btnStartGame', startGame);
+      onClick('btnLogoHome', backToSetup);
+      onClick('btnBackToSetup', backToSetup);
+      onClick('btnPlayAgain', startGame);
+      onClick('btnEndGameEarly', showVictoryScreen);
+      onClick('btnStartSwarm', launchIntroCountdown);
+      onClick('btnPauseSwarm', function () { state.isPaused = !state.isPaused; document.getElementById('btnPauseSwarm').textContent = state.isPaused ? '▶ Resume' : '⏸ Pause'; playPop(); });
+      onClick('btnSpeedSwarm', function () { state.speedMultiplier = state.speedMultiplier === 1 ? 1.5 : 1; document.getElementById('btnSpeedSwarm').textContent = state.speedMultiplier === 1 ? '⏩ 1x' : '⏩ 1.5x'; playPop(); });
+      onClick('btnReplaySwarm', function () { playPop(); startSwarmFlight(false); });
+      onClick('btnReplaySwarmFromAnswer', function () { playPop(); startSwarmFlight(false); });
+      onClick('btnSlowMoReview', function () { playPop(); startSwarmFlight(true); });
+      onClick('btnSkipToAnswer', function () { stopSwarmAnimation(); if (state.isReviewMode && state.answerRevealed) showPhase('phaseAnswer'); else showAnswerPhase(); });
+      onClick('btnRevealAnswer', revealAnswer);
+      onClick('btnNextRound', function () {
+        playPop();
+        if (state.currentWordObj) {
+          var correctGroups = state.groups.filter(function (g) { return state.awardedGroupsThisRound.has(g.id); }).map(function (g) { return g.name; });
+          state.accuracyLog.push({
+            round: state.currentRound,
+            word: state.secondTargetWord ? (state.currentWordObj.word + ' + ' + state.secondTargetWord) : state.currentWordObj.word,
+            count: state.targetCount,
+            correctGroups: correctGroups,
+            pct: Math.round((correctGroups.length / Math.max(1, state.groups.length)) * 100)
+          });
+        }
+        saveActiveSession();
+        if (state.roundsSetting === '11' && state.currentRound >= 11) showVictoryScreen();
+        else { state.currentRound++; setupRound(state.currentRound); }
+      });
+
+      onClick('btnToggleScoreDrawer', function () {
+        var collapsed = document.getElementById('scoreboardFooter').classList.toggle('scoreboard-collapsed');
+        document.getElementById('btnToggleScoreDrawer').textContent = collapsed ? '▴ Show Scoreboard' : '▾ Hide Scoreboard';
+        playPop();
+      });
+      onClick('btnHowToPlay', function () { openModal('modalRules'); });
+      onClick('btnOpenWordsModal', function () { renderWordManager(); openModal('modalWords'); });
+      onClick('btnManageWordsSetup', function () { renderWordManager(); openModal('modalWords'); });
+      onClick('btnToggleSound', function () {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+        if (!state.soundEnabled) stopSoundtrack();
+        playPop();
+      });
+      onClick('btnToggleMusic', function () {
+        state.musicEnabled = !state.musicEnabled;
+        document.getElementById('musicIcon').textContent = state.musicEnabled ? '🎶' : '🎵';
+        if (state.musicEnabled) startSoundtrack(); else stopSoundtrack();
+        playPop();
+      });
+      onClick('btnPlayWordAudio', function () { if (state.currentWordObj) speakWord(state.currentWordObj.word, state.currentWordObj.audio || null); });
+      onClick('btnReplayWordAudio', function () { if (state.currentWordObj) speakWord(state.currentWordObj.word, state.currentWordObj.audio || null); });
+      onClick('btnPeekWord', function () { document.getElementById('peekWordDisplay').classList.toggle('hidden'); });
+      onClick('btnTimerToggle', toggleAnswerTimer);
+      onClick('btnTimerReset', resetAnswerTimer);
+
+      document.querySelectorAll('.score-adj-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var g = state.groups.find(function (x) { return x.id === state.adjustingGroupId; });
+          if (!g) return;
+          g.score = Math.max(0, g.score + Number(btn.dataset.adj));
+          document.getElementById('scoreAdjustCurrent').textContent = String(g.score);
+          renderScoreboardBar(); playPop();
+        });
+      });
+
+      onClick('btnOpenLiveClass', function () { renderLiveClassModal(); refreshLiveAnswers(); openModal('modalLiveClass'); });
+      onClick('btnAnswerLiveQR', function () { renderLiveClassModal(); refreshLiveAnswers(); openModal('modalLiveClass'); });
+      onClick('btnLiveModeOpen', function () { state.liveAccessMode = 'open'; saveStateToStorage(); renderLiveClassModal(); });
+      onClick('btnLiveModeSpecific', function () { state.liveAccessMode = 'specific'; saveStateToStorage(); renderLiveClassModal(); });
+      onEvent('selectActiveClass', 'change', function (e) { state.activeClassName = e.target.value; saveStateToStorage(); });
+      onClick('btnSaveClassRoster', function () {
+        var name = document.getElementById('inputNewClassName').value.trim();
+        var roster = document.getElementById('inputNewClassRoster').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+        if (!name || !roster.length) return showNotice('Missing Info', 'Enter a class name and at least one student.', '⚠️');
+        var idx = state.classes.findIndex(function (c) { return c.name === name; });
+        if (idx >= 0) state.classes[idx].roster = roster;
+        else state.classes.push({ name: name, roster: roster });
+        state.activeClassName = name;
+        document.getElementById('inputNewClassName').value = '';
+        document.getElementById('inputNewClassRoster').value = '';
+        saveStateToStorage(); renderLiveClassModal();
+        showNotice('Class Saved!', '"' + name + '" saved with ' + roster.length + ' students.', '✅');
+      });
+      onClick('btnNewRoomCode', function () { state.roomCode = String(Math.floor(1000 + Math.random() * 9000)); state.liveAnswers = []; renderLiveClassModal(); });
+      onClick('btnCopyJoinUrl', function () {
+        var ta = document.createElement('textarea');
+        ta.value = (document.getElementById('liveJoinUrlText').textContent || '').trim();
+        document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove();
+        showNotice('Link Copied!', 'Share this link with your students.', '📋');
+      });
+      onClick('btnRefreshLiveAnswers', refreshLiveAnswers);
+
+      onClick('btnExportJson', function () {
+        var blob = new Blob([JSON.stringify({ words: state.words, sentences: state.sentences, pictures: state.pictures, mode: state.mode, theme: state.theme }, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a'); a.href = url; a.download = 'swarm_deck.json';
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); playPop();
+      });
+      onClick('btnImportJson', function () { document.getElementById('inputImportJsonFile').click(); });
+      onEvent('inputImportJsonFile', 'change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var d = JSON.parse(String(reader.result || '{}'));
+            if (Array.isArray(d.words) && d.words.length) state.words = d.words;
+            if (Array.isArray(d.sentences) && d.sentences.length) state.sentences = d.sentences;
+            if (Array.isArray(d.pictures) && d.pictures.length) state.pictures = d.pictures;
+            if (d.mode) state.mode = d.mode;
+            if (d.theme) state.theme = d.theme;
+            saveStateToStorage(); renderSetup();
+            showNotice('Deck Imported!', 'Your JSON deck has been loaded.', '✅');
+          } catch (err) { showNotice('Import Failed', 'Invalid JSON file.', '⚠️'); }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      function renderWorksheetPreview() {
+        var rounds = Math.max(1, Math.min(30, Number(document.getElementById('inputWorksheetRounds').value) || 11));
+        var rows = '';
+        for (var i = 0; i < rounds; i++) {
+          rows += '<div style="border:2px solid #1e293b; border-radius:10px; padding:10px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:12px;"><strong style="min-width:75px;">Round ' + (i + 1) + '</strong><div style="flex:1; border-bottom:1.5px dashed #64748b; height:22px;"></div><span style="min-width:85px; text-align:right; font-weight:700;">Count: _____</span></div>';
+        }
+        document.getElementById('worksheetPreviewBody').innerHTML = '<div style="font-family:sans-serif; color:#0f172a;"><h2 style="margin:0 0 8px 0;">🐝 SWARM! Worksheet</h2>' + rows + '</div>';
+      }
+      onClick('btnOpenWorksheet', function () { renderWorksheetPreview(); document.getElementById('printWorksheetContainer').classList.remove('hidden'); });
+      onEvent('inputWorksheetRounds', 'input', renderWorksheetPreview);
+      onClick('btnCloseWorksheet', function () { document.getElementById('printWorksheetContainer').classList.add('hidden'); });
+      onClick('btnDoPrintWorksheet', function () { window.print(); });
+
+      onClick('btnOpenCloudModal', function () {
+        document.getElementById('inputFirebaseConfig').value = localStorage.getItem(FB_CONFIG_KEY) || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+        openModal('modalCloud');
+      });
+      onClick('btnConnectFirebase', function () {
+        try {
+          var cfg = JSON.parse(document.getElementById('inputFirebaseConfig').value.trim());
+          if (initFirebase(cfg)) localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+        } catch (err) { showNotice('Firebase Error', 'Could not parse config JSON.', '⚠️'); }
+      });
+      onClick('btnCloudSave', async function () {
+        if (!fbDb) return showNotice('Not Connected', 'Connect Firebase first.', '☁️');
+        var name = document.getElementById('inputCloudSetName').value.trim() || ('Swarm Set ' + new Date().toLocaleDateString());
+        try {
+          await fbDb.collection('swarm_decks').add({ name: name, words: state.words, sentences: state.sentences, pictures: state.pictures, mode: state.mode, theme: state.theme, updatedAt: Date.now() });
+          showNotice('Saved to Cloud!', '"' + name + '" saved to Firestore.', '☁️');
+        } catch (err) { showNotice('Save Failed', 'Check Firestore security rules.', '⚠️'); }
+      });
+      onClick('btnCloudLoadList', async function () {
+        if (!fbDb) return showNotice('Not Connected', 'Connect Firebase first.', '☁️');
+        var listEl = document.getElementById('cloudSetsList');
+        listEl.innerHTML = '<div class="text-xs font-bold text-slate-500">Loading...</div>';
+        try {
+          var snap = await fbDb.collection('swarm_decks').get();
+          if (snap.empty) { listEl.innerHTML = '<div class="text-xs font-bold text-slate-500">No saved cloud sets yet.</div>'; return; }
+          listEl.innerHTML = '';
+          snap.forEach(function (docSnap) {
+            var d = docSnap.data();
+            var row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold';
+            var label = document.createElement('span'); label.textContent = d.name || 'Untitled';
+            var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn-chunky bg-sky-500 text-white rounded-lg px-2.5 py-1'; btn.textContent = 'Load';
+            btn.addEventListener('click', function () {
+              if (Array.isArray(d.words)) state.words = d.words;
+              if (Array.isArray(d.sentences)) state.sentences = d.sentences;
+              if (Array.isArray(d.pictures)) state.pictures = d.pictures;
+              if (d.mode) state.mode = d.mode;
+              if (d.theme) state.theme = d.theme;
+              saveStateToStorage(); renderSetup(); closeModal('modalCloud');
+            });
+            row.appendChild(label); row.appendChild(btn); listEl.appendChild(row);
+          });
+        } catch (err) { listEl.innerHTML = '<div class="text-xs font-bold text-rose-600">Failed to load cloud sets.</div>'; }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(function (m) { m.classList.add('hidden'); }); return; }
+        var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (document.getElementById('screenGame').classList.contains('hidden')) return;
+        var key = e.key.toLowerCase();
+        if (e.code === 'Space' && !document.getElementById('phaseIntro').classList.contains('hidden')) { e.preventDefault(); launchIntroCountdown(); }
+        else if (key === 'r' && state.currentWordObj) { speakWord(state.currentWordObj.word, state.currentWordObj.audio || null); }
+        else if (key === 'a' && !document.getElementById('phaseAnswer').classList.contains('hidden') && !state.answerRevealed) { revealAnswer(); }
+        else if (/^[1-6]$/.test(key) && !document.getElementById('phaseAnswer').classList.contains('hidden') && state.answerRevealed) {
+          var g = state.groups[Number(key) - 1]; if (g) toggleAwardGroup(g.id);
+        }
+      });
+
+      // Student Join URL Handler
+      var joinCode = new URLSearchParams(window.location.search).get('join');
+      if (joinCode) {
+        document.getElementById('studentJoinScreen').classList.remove('hidden');
+        document.getElementById('studentRoomBadge').textContent = joinCode;
+        onClick('btnStudentSubmitAnswer', async function () {
+          var sName = document.getElementById('studentNameInput').value.trim();
+          var sAns = document.getElementById('studentAnswerInput').value.trim();
+          var msg = document.getElementById('studentStatusMsg');
+          if (!sName || !sAns) { msg.textContent = 'Please enter both your name and answer.'; return; }
+          var entry = { studentName: sName, answer: sAns, submittedAt: Date.now() };
+          try {
+            var k = 'swarm_answers_' + joinCode;
+            var arr = JSON.parse(localStorage.getItem(k) || '[]');
+            arr.push(entry); localStorage.setItem(k, JSON.stringify(arr));
+          } catch (e) {}
+          if (fbDb) { try { await fbDb.collection('swarm_rooms').doc(joinCode).collection('answers').add(entry); } catch (e) {} }
+          msg.textContent = '✅ Answer submitted! Great job, ' + sName + '!';
+          document.getElementById('studentAnswerInput').value = '';
+        });
+      }
+
+      loadStateFromStorage();
+      loadCustomSetsFromStorage();
+      renderSetup();
+      renderScoreboardBar();
+      try {
+        var savedFb = localStorage.getItem(FB_CONFIG_KEY);
+        initFirebase(savedFb ? JSON.parse(savedFb) : DEFAULT_FIREBASE_CONFIG);
+      } catch (e) { initFirebase(DEFAULT_FIREBASE_CONFIG); }
+
+      if (!joinCode) {
+        try {
+          var rawSess = localStorage.getItem(SESSION_KEY);
+          if (rawSess) {
+            var sess = JSON.parse(rawSess);
+            if (sess && sess.currentRound >= 1 && Array.isArray(sess.groups) && sess.groups.length >= 2) {
+              document.getElementById('resumeSessionText').textContent = 'Resume Round ' + sess.currentRound + ' with current group scores?';
+              openModal('modalResumeSession');
+              onClick('btnStartFreshSession', function () { clearActiveSession(); closeModal('modalResumeSession'); });
+              onClick('btnResumeSessionYes', function () {
+                state.currentRound = sess.currentRound;
+                state.mode = sess.mode || state.mode;
+                state.component = sess.component || state.component;
+                state.roundsSetting = sess.roundsSetting || state.roundsSetting;
+                state.difficulty = sess.difficulty || state.difficulty;
+                state.scoringMode = sess.scoringMode || state.scoringMode;
+                state.theme = sess.theme || state.theme;
+                state.groups = sess.groups;
+                state.roundWords = Array.isArray(sess.roundWords) ? sess.roundWords : state.words.slice();
+                state.roundSentences = Array.isArray(sess.roundSentences) ? sess.roundSentences : state.sentences.slice();
+                state.accuracyLog = Array.isArray(sess.accuracyLog) ? sess.accuracyLog : [];
+                closeModal('modalResumeSession');
+                document.getElementById('screenSetup').classList.add('hidden');
+                document.getElementById('screenGame').classList.remove('hidden');
+                document.getElementById('gameBadges').classList.remove('hidden');
+                document.getElementById('btnEndGameEarly').classList.remove('hidden');
+                renderScoreboardBar();
+                setupRound(state.currentRound);
+              });
+            }
+          }
+        } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
