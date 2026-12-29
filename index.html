@@ -445,6 +445,26 @@
       line-height: 1.2;
     }
 
+    /* Swarm & Word Size options */
+    body.swarm-size-large .flying-bug svg {
+      width: 4.5rem !important;
+      height: 4rem !important;
+    }
+    body.swarm-size-large .word-banner {
+      font-size: 2rem !important;
+      padding: 0.4rem 1.25rem !important;
+      border-width: 4px !important;
+    }
+    body.swarm-size-xlarge .flying-bug svg {
+      width: 5.5rem !important;
+      height: 5rem !important;
+    }
+    body.swarm-size-xlarge .word-banner {
+      font-size: 2.75rem !important;
+      padding: 0.55rem 1.5rem !important;
+      border-width: 4px !important;
+    }
+
     /* Slow-Mo Review highlight states */
     .review-target .word-banner {
       background: #bbf7d0 !important;
@@ -712,6 +732,14 @@
                 <select id="selectScoringMode" class="px-2 py-1 border-2 border-slate-300 rounded-lg font-bold bg-white text-xs sm:text-sm">
                   <option value="swarm">Swarm Count Points</option>
                   <option value="fixed1">1 Pt Per Correct</option>
+                </select>
+              </label>
+              <label class="flex items-center justify-between gap-2 text-sm font-bold text-slate-700">
+                <span>Swarm &amp; Word Size:</span>
+                <select id="selectSwarmSize" class="px-2 py-1 border-2 border-slate-300 rounded-lg font-bold bg-white text-xs sm:text-sm">
+                  <option value="normal">Normal</option>
+                  <option value="large" selected>Large</option>
+                  <option value="xlarge">Extra Large</option>
                 </select>
               </label>
             </div>
@@ -1691,6 +1719,7 @@
         shuffleDeck: true,
         timerSeconds: 20,
         scoringMode: 'swarm',
+        swarmSize: 'large',
         soundEnabled: true,
         musicEnabled: false,
         currentRound: 1,
@@ -2016,6 +2045,7 @@
             shuffleDeck: state.shuffleDeck,
             timerSeconds: state.timerSeconds,
             scoringMode: state.scoringMode,
+            swarmSize: state.swarmSize,
             classes: state.classes,
             activeClassName: state.activeClassName,
             groups: state.groups.map(function (g) { return { name: g.name, color: g.color }; }),
@@ -2041,6 +2071,7 @@
           if (typeof data.shuffleDeck === 'boolean') state.shuffleDeck = data.shuffleDeck;
           if (typeof data.timerSeconds === 'number') state.timerSeconds = data.timerSeconds;
           if (data.scoringMode) state.scoringMode = data.scoringMode;
+          if (data.swarmSize) state.swarmSize = data.swarmSize;
           if (Array.isArray(data.classes)) state.classes = data.classes;
           if (typeof data.activeClassName === 'string') state.activeClassName = data.activeClassName;
           if (Array.isArray(data.words) && data.words.length) state.words = data.words;
@@ -2069,6 +2100,12 @@
           var chars = getActiveThemeCharacters();
           hero.innerHTML = (chars[1] || chars[0]).svg();
         }
+      }
+
+      function applySwarmSize(size) {
+        state.swarmSize = size || 'large';
+        document.body.classList.remove('swarm-size-normal', 'swarm-size-large', 'swarm-size-xlarge');
+        document.body.classList.add('swarm-size-' + state.swarmSize);
       }
 
       // =====================================================================
@@ -2248,6 +2285,9 @@
         if (cs) cs.checked = state.shuffleDeck;
         if (st) st.value = String(state.timerSeconds);
         if (sm) sm.value = state.scoringMode;
+        var ssz = document.getElementById('selectSwarmSize');
+        if (ssz) ssz.value = state.swarmSize || 'large';
+        applySwarmSize(state.swarmSize);
 
         renderMySavedSets();
         applyTheme(state.theme);
@@ -2266,6 +2306,10 @@
       onEvent('chkShuffleDeck', 'change', function (e) { state.shuffleDeck = e.target.checked; saveStateToStorage(); });
       onEvent('selectTimerSeconds', 'change', function (e) { state.timerSeconds = Number(e.target.value); saveStateToStorage(); });
       onEvent('selectScoringMode', 'change', function (e) { state.scoringMode = e.target.value; saveStateToStorage(); });
+      onEvent('selectSwarmSize', 'change', function (e) {
+        applySwarmSize(e.target.value);
+        saveStateToStorage();
+      });
 
       document.querySelectorAll('.preset-pack-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
