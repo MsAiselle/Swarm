@@ -2544,7 +2544,17 @@
           spawn.push({ text: state.currentWordObj.word + ' (+2)', isTarget: true, bugKind: 'golden' });
           spawn.push({ text: state.currentWordObj.distractor, isTarget: false, bugKind: 'shadow' });
         }
-        state.spawnList = spawn.sort(function () { return Math.random() - 0.5; });
+        state.spawnList = spawn.sort(function () { return Math.random() - 0.5; }).map(function (item) {
+          return {
+            text: item.text,
+            isTarget: item.isTarget,
+            bugKind: item.bugKind,
+            goRight: Math.random() > 0.5,
+            laneRatio: Math.random(),
+            speedFactor: 0.85 + Math.random() * 0.35,
+            flipDir: Math.random() > 0.5 ? 1 : -1
+          };
+        });
 
         var rb = document.getElementById('roundBadge');
         var mb = document.getElementById('modeBadge');
@@ -2624,9 +2634,9 @@
               if (item.bugKind === 'golden') el.classList.add('golden-bee-glow');
               if (item.bugKind === 'shadow') el.classList.add('shadow-bug-tint');
 
-              var goRight = Math.random() > 0.5;
-              var laneY = 48 + Math.random() * (stageH - 170);
-              var speed = baseSpeed * (0.85 + Math.random() * 0.35);
+              var goRight = item.goRight;
+              var laneY = 48 + item.laneRatio * (stageH - 170);
+              var speed = baseSpeed * item.speedFactor;
               var themeChars = getActiveThemeCharacters();
               var bugSvg = item.bugKind === 'golden' ? (themeChars[0] || BUG_TYPES[1]).svg() : state.currentBugType.svg();
               var countBadgeHtml = '';
@@ -2641,14 +2651,14 @@
               stage.appendChild(el);
               var startX = goRight ? -240 : stageW + 60;
               el.style.transform = 'translate3d(' + startX + 'px, ' + laneY + 'px, 0)';
-              state.activeBugs.push({ el: el, x: startX, y: laneY, vx: goRight ? speed : -speed, goRight: goRight, bugKind: item.bugKind, flipped: false });
+              state.activeBugs.push({ el: el, x: startX, y: laneY, vx: goRight ? speed : -speed, goRight: goRight, bugKind: item.bugKind, flipDir: item.flipDir, flipped: false });
               state.swarmNextIndex++;
             }
 
             for (var i = state.activeBugs.length - 1; i >= 0; i--) {
               var b = state.activeBugs[i];
               if (b.bugKind === 'shadow' && !b.flipped && b.x > stageW * 0.42 && b.x < stageW * 0.58) {
-                b.y += (Math.random() > 0.5 ? 55 : -55); b.flipped = true;
+                b.y += (b.flipDir * 55); b.flipped = true;
               }
               b.x += b.vx * dt;
               b.el.style.transform = 'translate3d(' + b.x + 'px, ' + b.y + 'px, 0)';
